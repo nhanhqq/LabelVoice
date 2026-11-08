@@ -88,6 +88,10 @@ try {
   }
 
   await waitFor(async () => evaluate("document.querySelector('#connection-state')?.innerText.includes('API sẵn sàng')"), 'website initialization');
+  const attribution = await evaluate("document.querySelector('.footer-small a')?.href");
+  if (attribution !== 'https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side/') {
+    throw new Error('Open Food Facts attribution/license link is missing or points to the wrong document');
+  }
   await evaluate("document.querySelector('#gtin-input').value='123'; document.querySelector('#lookup-form').requestSubmit(); true");
   const invalid = await evaluate("({error:document.querySelector('#lookup-error').textContent, invalid:document.querySelector('#gtin-input').getAttribute('aria-invalid')})");
   if (!invalid.error.includes('số kiểm tra hợp lệ') || invalid.invalid !== 'true') {

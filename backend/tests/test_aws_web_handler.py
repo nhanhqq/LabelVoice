@@ -169,9 +169,11 @@ class AwsWebHandlerTests(unittest.TestCase):
         return aws_handler.handler(product_event(gtin), Context())
 
     def test_health_and_website_load_without_cloud_table_access(self):
-        health = aws_handler.handler({"routeKey": "GET /v1/health"}, Context())
+        with patch.dict(os.environ, {"APP_MODE": "aws-production"}):
+            health = aws_handler.handler({"routeKey": "GET /v1/health"}, Context())
         self.assertEqual(200, health["statusCode"])
         self.assertEqual("ok", json.loads(health["body"])["status"])
+        self.assertEqual("aws-production", json.loads(health["body"])["mode"])
         home = aws_handler.handler({"routeKey": "GET /"}, Context())
         self.assertEqual(200, home["statusCode"])
         self.assertIn("LabelVoice", home["body"])

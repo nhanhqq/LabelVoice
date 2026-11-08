@@ -82,6 +82,49 @@ cleanup prevents ongoing stack/storage charges, not charges already incurred.
 This synthetic-data smoke stack is not the production LabelVoice service or a real
 product catalogue.
 
+## Production stack for a separate account
+
+`LabelVoiceProduction` is a separate CDK stack for a later target account. It is
+not included in the temporary trial and is never deployed by `scripts/aws_trial.sh`.
+It uses API Gateway HTTP API, an ARM Lambda with reserved concurrency 2, and one
+encrypted on-demand DynamoDB cache with TTL, deletion protection, and stack
+termination protection. Read-only HTTP traffic is throttled at 2 requests/second
+with a burst of 5; product lookups default to 100/day, and uncached Open Food Facts
+reads are capped at 10/minute and 25/day. These are abuse and usage controls, not a
+hard AWS billing ceiling. No custom domain, login, image hosting, or user data is
+included.
+
+Production synthesis/deployment deliberately fails closed unless the operator has
+provided a real project contact, selected the official production OFF endpoint,
+and explicitly attested that provider usage and licensing were reviewed. The
+production stack is not ready to deploy until those values are real and the OFF
+API usage requirements are met.
+
+```sh
+cd infra/cdk
+npm ci
+export AWS_PROFILE=labelvoice-production
+export LV_AWS_REGION=ap-southeast-1
+export CDK_DEFAULT_REGION="$LV_AWS_REGION"
+export CDK_DEFAULT_ACCOUNT="$(aws --profile "$AWS_PROFILE" sts get-caller-identity --query Account --output text)"
+export LV_BUILD_TRIAL_STACK=false
+export LV_BUILD_PRODUCTION_STACK=true
+export LABELVOICE_OFF_ENABLED=true
+export LABELVOICE_OFF_CONTACT_EMAIL='replace-with-a-real-project-contact@example.org'
+export LABELVOICE_OFF_BASE_URL=https://world.openfoodfacts.org
+export LABELVOICE_OFF_PRODUCTION_APPROVED=true
+npx cdk synth LabelVoiceProduction --strict
+npx cdk diff LabelVoiceProduction
+npx cdk bootstrap "aws://$CDK_DEFAULT_ACCOUNT/$LV_AWS_REGION" --profile "$AWS_PROFILE"
+npx cdk deploy LabelVoiceProduction --profile "$AWS_PROFILE"
+```
+
+Review the resulting workload estimate and account budget before keeping the stack
+online. The contact address is placed in the Lambda environment for the provider
+User-Agent; use an address controlled by the project. This stack is intended for
+the future target account. Keep the current trial account empty after its smoke
+test.
+
 To inspect or remove a previously interrupted trial, run
 `scripts/aws_trial.sh status` or `scripts/aws_trial.sh destroy` with the same
 profile and region. Destruction is limited to the `LabelVoiceTrial` CloudFormation

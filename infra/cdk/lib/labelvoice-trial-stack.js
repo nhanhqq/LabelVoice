@@ -56,6 +56,7 @@ class LabelVoiceTrialStack extends cdk.Stack {
       role: handlerRole,
       environment: {
         DATA_TABLE: table.tableName,
+        APP_MODE: 'aws-synthetic-trial',
         DAILY_LOOKUP_LIMIT: '100',
         LABELVOICE_OFF_ENABLED: 'false',
         LABELVOICE_OFF_CONTACT_EMAIL: '',

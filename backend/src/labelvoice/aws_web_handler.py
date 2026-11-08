@@ -239,7 +239,11 @@ def handler(event, context):
             return _json_response(503, {"code": "WEB_ASSET_UNAVAILABLE"})
 
     if route == "GET /v1/health":
-        return _json_response(200, {"status": "ok", "version": __version__, "mode": "aws-synthetic-trial"})
+        return _json_response(200, {
+            "status": "ok",
+            "version": __version__,
+            "mode": os.environ.get("APP_MODE", "aws-web"),
+        })
     if route != "GET /v1/products/{gtin}":
         return _json_response(404, {"code": "NOT_FOUND"})
 
