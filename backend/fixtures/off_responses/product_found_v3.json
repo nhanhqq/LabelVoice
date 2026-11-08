@@ -1,0 +1,19 @@
+{
+  "_test_fixture": true,
+  "_note": "Synthetic contract fixture; not captured from or asserted to be a real product response.",
+  "status": "success",
+  "product": {
+    "code": "000000000000",
+    "product_name": "Sản phẩm minh họa (TEST ONLY)",
+    "product_name_vi": "Sản phẩm minh họa (TEST ONLY)",
+    "ingredients_text": "TEST ONLY: sample ingredient text",
+    "ingredients_text_vi": "CHỈ DÙNG KIỂM THỬ: văn bản thành phần mẫu",
+    "allergens": "en:milk",
+    "traces": "en:peanuts",
+    "nutriments": {
+      "sugars_100g": 4,
+      "sugars_unit": "g/100g"
+    },
+    "last_modified_t": 1700000000
+  }
+}

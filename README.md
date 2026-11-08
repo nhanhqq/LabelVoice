@@ -1,0 +1,88 @@
+# LabelVoice
+
+LabelVoice is a responsive Vietnamese website for looking up packaged-food label
+information. It supports manual barcode entry, optional browser camera scanning,
+source/evidence status, and browser speech. There is no native or installable app.
+
+The local site and API run together and intentionally make no AWS or paid-provider
+calls. Product lookup uses one clearly marked synthetic fixture unless a real data
+source is explicitly configured. See [web scope](WEB_SCOPE.md) and the
+[implementation plan](LabelVoice_Master_Implementation_Plan_v3.md).
+
+## Run locally
+
+```sh
+cd backend
+PYTHONPATH=src python3 -m labelvoice.server
+```
+
+Open `http://127.0.0.1:8080/`. The API health check is at
+`http://127.0.0.1:8080/v1/health`.
+
+The only product record is synthetic test data at GTIN `000000000000`; it is not a
+real product and has no ingredient, allergen, or nutrition evidence. The website
+labels it as a test fixture and never interprets missing data as absence.
+
+An optional Open Food Facts adapter is disabled by default. When explicitly enabled
+with a real project contact email, it uses conservative request limits and an
+in-memory cache; it is for local testing and does not establish a production-wide
+spend cap.
+
+## Verify
+
+```sh
+make test
+make smoke
+```
+
+The 90-day cost scenario is in `scripts/finops/aws_price_inputs.csv`, with its
+workload assumptions and exclusions in `scripts/finops/ASSUMPTIONS.md`. It uses
+published Singapore rates for eight billable meters, assumes no free-tier credits,
+and models 100,000 API requests per month. It is a planning scenario, not an account
+quote or a billing cap. Run `make estimate` to recalculate it; update the dated rates
+and workload assumptions before relying on the result.
+
+## Source package
+
+After committing, run `scripts/package_source.sh`. It creates a ZIP from the commit
+and a SHA-256 file under `dist/`; ignored environment files, credentials, build
+outputs, and dependency directories are not included.
+
+Do not put AWS access keys in source control or `.env` files. Use IAM Identity
+Center or short-lived role credentials supplied by the local environment when
+cloud work is authorized.
+
+## Temporary AWS smoke trial
+
+The optional CDK trial serves this website and its read-only API over the HTTPS
+API Gateway endpoint, backed by one on-demand DynamoDB table. Its routes are public
+because the only data is synthetic; do not use this stack for real products, user
+data, or production traffic. It caps valid lookups at 100 per day and configures
+short log retention. `scripts/aws_trial.sh trial` creates a unique private,
+encrypted S3 staging bucket for the Lambda ZIP, inspects a CloudFormation change
+set against a reviewed resource allowlist, checks the page/assets/API, runs a
+Chromium interaction smoke test, then deletes the stack and staging bucket even if
+a smoke check fails. It does not bootstrap CDK or leave a hosting bucket behind.
+
+The HTTP API throttle and DynamoDB daily cap are controls, not a hard billing
+ceiling. The daily lookup cap covers only valid product requests; it does not cap
+health or static asset requests. The trial does not set Lambda reserved concurrency.
+
+Prerequisites are AWS CLI v2, Node.js 22 or newer, `jq`, `curl`, and headless
+Chromium. Install CDK
+dependencies once with `cd infra/cdk && npm ci`. Copy `.env.example` to `.env`,
+set `AWS_PROFILE` to an authenticated local profile and `LV_AWS_REGION` to the
+target region, then run `set -a; source .env; set +a` and
+`scripts/aws_trial.sh trial`. If Node.js is not on `PATH`, set `LV_NODE_DIR` to
+its `bin` directory. `.env`
+must contain profile and region names only; never put access keys or secret keys
+in it. The stack template is account-portable and re-synthesizes against the
+selected profile's account. Usage charges can still occur during the short test;
+cleanup prevents ongoing stack/storage charges, not charges already incurred.
+This synthetic-data smoke stack is not the production LabelVoice service or a real
+product catalogue.
+
+To inspect or remove a previously interrupted trial, run
+`scripts/aws_trial.sh status` or `scripts/aws_trial.sh destroy` with the same
+profile and region. Destruction is limited to the `LabelVoiceTrial` CloudFormation
+stack; it does not touch unrelated account resources.

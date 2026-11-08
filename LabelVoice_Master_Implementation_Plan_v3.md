@@ -2,13 +2,15 @@
 
 > **Fusion edition:** Product-first + AWS-first delivery discipline + ultra-low-cost operating model.  
 > **Version:** `3.0.0` · **Prepared:** `2026-11-08` · **Primary region:** `ap-southeast-1` (Singapore)  
-> **Purpose:** AWS Cloud Journey Final Project, accessible Android proof of value, and an incrementally operated 90-day pilot.  
+> **Purpose:** AWS Cloud Journey Final Project, accessible web proof of value, and an incrementally operated 90-day pilot.
 > **Inputs:** `LabelVoice_Master_Implementation_Plan(3).md` (v1.0, 2026-11-07); `LabelVoice_Master_Implementation_Plan_v2.md` (v2.0, 2026-11-08); user-selected “best score by criterion” comparison.  
 > **Status:** planning specification only; **no AWS deployment, pilot, benchmark or pricing calculator estimate has been executed merely by writing this file**.  
 > **Credits:** assume up to **US$100 available**, subject to verification of actual balance, credit eligibility, expiry, taxes and account status.  
 > **Engineering spend envelope:** **target gross AWS charges ≤US$30 in the 90-day build+pilot window**; management escalation at US$30; **US$45 absolute planning approval ceiling**, not an automatic hard billing cap. Preserve at least US$55 of the assumed credits.  
-> **Core promise:** the mobile application must stay usable for barcode acquisition, OCR, and Vietnamese audio **without cloud, account, Bedrock, or optional AI services**.  
-> **AWS promise:** **deploy and demonstrate a minimal genuine AWS core early**; use up to the original **26-service catalog** via justified always-on, event-driven, and short-lived demonstrations—**never claim disabled resources as actively used**.
+> **Core promise:** the website must support keyboard and screen-reader use, manual barcode entry, clear evidence states, and optional browser camera/speech features. No installable or native app is in scope.
+> **AWS promise:** deploy only a short-lived, low-cost test after local web verification; smoke-test it, then delete the stack and verify cleanup. Do not leave production resources running in the current account.
+
+> **Scope correction (2026-11-08):** The user confirmed this project is **a website only**. Any Android, APK, CameraX, ML Kit, TalkBack-on-device, or app-store requirement below is superseded. The website is the product; camera and speech are optional browser capabilities with manual/visual fallbacks. Acceptance does not require an installed app or mobile-device build.
 
 ---
 
@@ -36,8 +38,8 @@ The ratings below are project-planning judgments, **not independently measured p
 
 | ID | Decision | Why | Acceptance evidence |
 |---|---|---|---|
-| ADR-001 | Android-first Kotlin/Compose; CameraX + ML Kit bundled scanning + local OCR | Mobile-first accessibility; zero image/cloud charge per ordinary scan | APK on ≥2 actual Android configurations |
-| ADR-002 | Every scan starts locally; local OCR/TTS works anonymously | Reduces privacy risk, poor-network failure, and cost | Airplane-mode demonstration |
+| ADR-001 | Responsive accessible website; manual GTIN entry first, browser barcode scan where supported | Broad browser access; no install, no image upload | Keyboard/screen-reader flow and browser compatibility checks |
+| ADR-002 | Lookup begins only after user submits a barcode; camera permission is optional and explicit | Keeps manual fallback available and avoids uploading camera frames | Browser test confirms no camera until user starts it |
 | ADR-003 | AWS serverless core by **day 21–30**; staged from day 8 in parallel with user study | Makes FCJ deliverable real without allowing AWS to consume first two weeks entirely | CDK deployment outputs, authenticated API, logs, real DynamoDB access |
 | ADR-004 | Store OFF source snapshots separately from reviewed contributions | Refresh must not silently replace human-reviewed fields | Conflict/revision test cases |
 | ADR-005 | Five bounded DynamoDB tables (may coalesce only after measured patterns) | Simpler access/IAM than premature single-table design | PK/SK + query/load test catalog |
@@ -1260,7 +1262,7 @@ raw_artifacts: []
 
 ### 13.4. L0, L1, L2, L3 acceptance separation
 
-- **L0 mandatory:** two actual Android configurations, non-visual scan attempt and OCR fallback, Vietnamese audio when device supports, complete airplane-mode path, correct UNKNOWN/CONFLICT, TalkBack and permissions tests.
+- **L0 mandatory (scope-corrected):** responsive website, keyboard and screen-reader navigation, manual barcode fallback, optional browser camera and speech, explicit UNKNOWN/CONFLICT states, and permission-denial handling. No native-app acceptance gate.
 - **L1 mandatory:** CDK deployed in Singapore (after approval), HTTP API + Lambda + DynamoDB access pattern tested, Cognito signed write verified, OFF compliant adapter/cache/limiter, cost alarm/manual review, core failure mode demonstrated, actual resource/cost screenshots.
 - **L2 if enabled:** private image consent workflow, queue/event dedupe, short Step Functions, admin-only approve/reject, revision provenance, deletion/expiry, one real exercised job on test data.
 - **L3 only when actually run:** per-service experiment has documented `why`, `how`, `observations`, `actual counters`, `reproducibility`, `cleanup`. Disabled is not failure.
@@ -1274,7 +1276,7 @@ raw_artifacts: []
 | Segment | Time | Demonstration | Why it matters |
 |---|---:|---|---|
 | **A. Problem & user story** | 1m | Real packaged food, difficulty acquiring barcode, app objective and limitations | Product problem grounded |
-| **B. Accessible offline flow** | 2m | Android airplane mode: guided scan/potential barcode, OCR, TalkBack/TTS, UNKNOWN | User value independent of cloud |
+| **B. Accessible web flow** | 2m | Keyboard/screen-reader use, manual barcode fallback, optional camera/speech, UNKNOWN | Website works without requiring an installed app |
 | **C. Real cloud lookup** | 2m | Valid product GTIN → HTTP API → Lambda → DDB cache/OFF adapter → source/status spoken | Legitimate AWS Core integration |
 | **D. Controlled authentication** | 1m | Cognito user vs unauthorized request, protected write | Security/identity correct |
 | **E. Event-driven contribution** | 2m | Consented test image → private S3 → EventBridge → SQS → Step Functions → admin review → revision | Asynchronous architecture and human review |

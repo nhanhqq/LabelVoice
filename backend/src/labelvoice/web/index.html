@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f5ef">
+    <meta name="description" content="Tra cứu thông tin trên nhãn thực phẩm, nghe nội dung và xem rõ nguồn cùng trạng thái dữ liệu.">
+    <title>LabelVoice — Đọc nhãn thực phẩm</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Bỏ qua phần đầu trang</a>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="LabelVoice, trang chủ">
+        <span class="brand-mark" aria-hidden="true">L</span>
+        <span>Label<span class="brand-accent">Voice</span></span>
+      </a>
+      <span class="site-label">ĐỌC NHÃN, HIỂU RÕ NGUỒN</span>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="page-title">
+        <div class="hero-copy">
+          <p class="eyebrow">THÔNG TIN RÕ RÀNG · TIẾNG VIỆT</p>
+          <h1 id="page-title">Tìm hiểu nhãn thực phẩm<br><span>theo cách của bạn.</span></h1>
+          <p class="intro">Nhập mã vạch hoặc dùng camera. Xem nội dung, trạng thái bằng chứng và nguồn dữ liệu trước khi tự đưa ra lựa chọn.</p>
+        </div>
+        <div class="hero-note" aria-label="Lưu ý về dữ liệu">
+          <span class="note-icon" aria-hidden="true">i</span>
+          <p>Thông tin tham khảo có thể thiếu hoặc cũ. LabelVoice không xác nhận thực phẩm an toàn, phù hợp hay không gây dị ứng.</p>
+        </div>
+      </section>
+
+      <section class="lookup-panel" aria-labelledby="lookup-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">TRA CỨU SẢN PHẨM</p>
+            <h2 id="lookup-title">Bắt đầu bằng mã vạch</h2>
+          </div>
+          <span class="connection" id="connection-state"><span class="connection-dot" aria-hidden="true"></span><span>Đang kết nối…</span></span>
+        </div>
+
+        <form id="lookup-form" novalidate>
+          <label class="field-label" for="gtin-input">Mã vạch sản phẩm</label>
+          <div class="input-row">
+            <input id="gtin-input" name="gtin" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="14" aria-describedby="gtin-help lookup-error" placeholder="Ví dụ: 4006381333931">
+            <button class="button button-primary" type="submit"><span aria-hidden="true">⌕</span> Tra cứu</button>
+          </div>
+          <p class="field-help" id="gtin-help">Nhập 8, 12, 13 hoặc 14 chữ số. Số 0 ở đầu mã được giữ nguyên.</p>
+          <p class="form-error" id="lookup-error" role="alert" hidden></p>
+        </form>
+
+        <div class="camera-row">
+          <button id="start-camera" class="button button-secondary" type="button"><span aria-hidden="true">▣</span> Quét bằng camera</button>
+          <button id="stop-camera" class="button button-quiet" type="button" hidden>Dừng camera</button>
+          <span class="camera-hint">Camera chỉ hoạt động trên HTTPS hoặc localhost.</span>
+        </div>
+        <div id="camera-region" class="camera-region" hidden>
+          <video id="camera-preview" muted playsinline aria-label="Hình ảnh từ camera để quét mã vạch"></video>
+          <p id="camera-status" class="camera-status" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section id="result-section" class="result-section" aria-labelledby="result-title" hidden>
+        <div class="result-topline">
+          <div>
+            <p class="eyebrow">KẾT QUẢ TRA CỨU</p>
+            <h2 id="result-title">Thông tin sản phẩm</h2>
+          </div>
+          <button id="speak-result" class="button button-secondary" type="button" disabled><span aria-hidden="true">◖</span> Nghe thông tin</button>
+        </div>
+        <p id="result-status" class="result-status" role="status" aria-live="polite"></p>
+        <div id="product-card" class="product-card"></div>
+      </section>
+
+      <section class="how-it-works" aria-labelledby="how-title">
+        <p class="eyebrow">THÔNG TIN CÓ NGỮ CẢNH</p>
+        <h2 id="how-title">Biết điều gì đã được ghi nhận</h2>
+        <div class="principles">
+          <article><span class="principle-number">01</span><h3>Nguồn đi cùng dữ liệu</h3><p>Mỗi thông tin cần cho biết được ghi nhận từ đâu.</p></article>
+          <article><span class="principle-number">02</span><h3>Thiếu dữ liệu nói là thiếu</h3><p>Chưa có thông tin không có nghĩa là thành phần đó không tồn tại.</p></article>
+          <article><span class="principle-number">03</span><h3>Mâu thuẫn được giữ rõ</h3><p>Nguồn khác nhau có thể mô tả sản phẩm khác nhau; hãy kiểm tra bao bì thực tế.</p></article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <a class="brand footer-brand" href="/" aria-label="LabelVoice, về đầu trang"><span class="brand-mark" aria-hidden="true">L</span><span>Label<span class="brand-accent">Voice</span></span></a>
+      <p>Công cụ hỗ trợ đọc và tìm hiểu nhãn. Luôn đối chiếu bao bì sản phẩm đang cầm trên tay.</p>
+      <p class="footer-small">Dữ liệu từ Open Food Facts, nếu được sử dụng, cần tuân theo điều khoản và giấy phép của nguồn.</p>
+    </footer>
+  </body>
+</html>

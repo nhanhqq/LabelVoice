@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.aws/
+cdk.out/
+node_modules/
+*.log
+dist/
