@@ -127,7 +127,11 @@ try {
         ],
       },
       nutrition: {
-        value: { 'energy-kcal_100g': 340, 'energy-kcal_unit': 'kcal', fat_100g: 8, fat_unit: 'g' },
+        value: {
+          'energy-kcal_100g': 340, 'energy-kcal_unit': 'kcal',
+          fat_100g: 8, fat_unit: 'g/100g',
+          sugars_100ml: 5, sugars_unit: 'g/100ml',
+        },
         evidence_state: 'PRESENT', source_refs: ['off:4006381333931:1'], warnings: [], alternatives: [],
       },
     },
@@ -139,6 +143,9 @@ try {
   if (!evidence.includes('Các nguồn không thống nhất') || !evidence.includes('Bột mì, đường, sữa')
       || !evidence.includes('Năng lượng: 340 kcal / 100 g') || !evidence.includes('Chất béo: 8 g / 100 g')) {
     throw new Error('Conflict alternatives or per-100g nutrition values were not rendered clearly');
+  }
+  if (!evidence.includes('Đường: 5 g / 100 ml')) {
+    throw new Error('Per-100ml beverage nutrition values were not rendered with their correct basis');
   }
 
   const cameraOnLoad = await evaluate("({visible:!document.querySelector('#camera-region').hidden, button:!document.querySelector('#start-camera').hidden})");

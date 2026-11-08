@@ -110,10 +110,15 @@
     const rows = [];
     for (const [key, [label, defaultUnit]] of Object.entries(nutrientLabels)) {
       const per100g = value[`${key}_100g`];
+      const per100ml = value[`${key}_100ml`];
       const perServing = value[`${key}_serving`];
-      if (per100g === undefined && perServing === undefined) continue;
-      const unit = value[`${key}_unit`] || defaultUnit;
+      if (per100g === undefined && per100ml === undefined && perServing === undefined) continue;
+      const declaredUnit = value[`${key}_unit`];
+      const unit = (typeof declaredUnit === "string" ? declaredUnit : "")
+        .trim()
+        .replace(/\s*\/\s*(?:100\s*(?:g|ml)|serving)$/i, "") || defaultUnit;
       if (per100g !== undefined) rows.push(`${label}: ${per100g} ${unit} / 100 g`);
+      if (per100ml !== undefined) rows.push(`${label}: ${per100ml} ${unit} / 100 ml`);
       if (perServing !== undefined) rows.push(`${label}: ${perServing} ${unit} / khẩu phần`);
     }
     return rows.length ? rows.join("\n") : displayValue(value);
