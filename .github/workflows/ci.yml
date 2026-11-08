@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: infra/cdk/package-lock.json
+      - name: Run unit, cost-model, and local web smoke checks
+        run: |
+          make test
+          make smoke
+      - name: Install pinned CDK dependencies
+        working-directory: infra/cdk
+        run: npm ci
+      - name: Synthesize temporary trial stack
+        working-directory: infra/cdk
+        env:
+          CDK_DEFAULT_ACCOUNT: '111122223333'
+          LV_AWS_REGION: ap-southeast-1
+          LV_LAMBDA_ASSET_BUCKET: labelvoice-ci-placeholder
+          LV_LAMBDA_ASSET_KEY: asset.zip
+        run: ./node_modules/.bin/cdk synth LabelVoiceTrial --strict --quiet
+      - name: Synthesize gated production stack
+        working-directory: infra/cdk
+        env:
+          # Synthetic values for template validation only; this workflow never deploys or calls OFF.
+          CDK_DEFAULT_ACCOUNT: '111122223333'
+          LV_AWS_REGION: ap-southeast-1
+          LV_BUILD_TRIAL_STACK: 'false'
+          LV_BUILD_PRODUCTION_STACK: 'true'
+          LABELVOICE_OFF_ENABLED: 'true'
+          LABELVOICE_OFF_CONTACT_EMAIL: ci@labelvoice.invalid
+          LABELVOICE_OFF_BASE_URL: https://world.openfoodfacts.org
+          LABELVOICE_OFF_PRODUCTION_APPROVED: 'true'
+        run: ./node_modules/.bin/cdk synth LabelVoiceProduction --strict --quiet
