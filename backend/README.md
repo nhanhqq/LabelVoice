@@ -32,13 +32,15 @@ barcode manually when browser scanning is unavailable.
 
 ## Optional Open Food Facts reads
 
-The adapter is opt-in and uses the OFF v3 **staging** host by default. It sends a
-small field list, a contact-bearing User-Agent, allows at most 10 uncached reads
-per minute and 500 per process day, caches found products for 7 days and confirmed
-404 misses for 6 hours, and does not retry network failures. This limiter/cache is
-process-local and resets on restart; it is not a distributed production spend cap.
-The adapter is tested with mocked responses only; no live OFF request is part of
-the test suite.
+The adapter is opt-in and uses the OFF v3 **staging** host by default, including
+the documented staging Basic Auth header. It sends a small field list and a
+contact-bearing User-Agent, allows at most 10 uncached reads per minute and 500
+per local process day, caches found products for 7 days and confirmed 404 misses
+for 6 hours, and does not retry network failures. This local limiter/cache resets
+on restart. The AWS Lambda handler adds persistent DynamoDB single-flight locks,
+10 global OFF reads per minute, 25 per UTC day, a bounded daily lookup budget,
+and shared positive/negative cache records. The temporary AWS trial hard-disables
+OFF; its provider behavior is covered by mocked tests, not a live provider call.
 
 ```sh
 export LABELVOICE_OFF_ENABLED=true
@@ -48,5 +50,8 @@ make run
 
 Replace the example with a real address controlled by the project. Do not enable
 the adapter without one. Any move to production OFF must be deliberate and should
-include the API usage registration, license review, a persistent cross-instance
-quota, and a current provider contract check.
+include the API usage form, attribution/share-alike review, a persistent
+cross-instance quota, and a current provider contract check. OFF data is ODbL and
+individual contents are under the Database Contents License; this site does not
+download or redistribute product images. See the [OFF API guide](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/)
+and [license guide](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side/).

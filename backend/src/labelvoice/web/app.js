@@ -35,6 +35,23 @@
     UNKNOWN: "Chưa có dữ liệu xác nhận",
     CONFLICT: "Các nguồn không thống nhất",
   };
+  const warningLabels = {
+    OCR_UNVERIFIED: "Văn bản đọc từ ảnh, chưa được xác minh.",
+    PACKAGE_VARIANT_MISMATCH: "Nguồn có thể mô tả phiên bản bao bì khác.",
+    CONFLICTING_EVIDENCE: "Các nguồn cung cấp thông tin khác nhau.",
+  };
+  const nutrientLabels = {
+    "energy-kcal": ["Năng lượng", "kcal"],
+    "energy-kj": ["Năng lượng", "kJ"],
+    fat: ["Chất béo", "g"],
+    "saturated-fat": ["Chất béo bão hòa", "g"],
+    carbohydrates: ["Carbohydrate", "g"],
+    sugars: ["Đường", "g"],
+    fiber: ["Chất xơ", "g"],
+    proteins: ["Chất đạm", "g"],
+    salt: ["Muối", "g"],
+    sodium: ["Natri", "g"],
+  };
 
   function setConnection(online, message) {
     connection.classList.toggle("online", online === true);
@@ -88,6 +105,20 @@
     return "";
   }
 
+  function nutritionValue(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return displayValue(value);
+    const rows = [];
+    for (const [key, [label, defaultUnit]] of Object.entries(nutrientLabels)) {
+      const per100g = value[`${key}_100g`];
+      const perServing = value[`${key}_serving`];
+      if (per100g === undefined && perServing === undefined) continue;
+      const unit = value[`${key}_unit`] || defaultUnit;
+      if (per100g !== undefined) rows.push(`${label}: ${per100g} ${unit} / 100 g`);
+      if (perServing !== undefined) rows.push(`${label}: ${perServing} ${unit} / khẩu phần`);
+    }
+    return rows.length ? rows.join("\n") : displayValue(value);
+  }
+
   function sourceDescription(refs) {
     if (!Array.isArray(refs) || refs.length === 0) return "Nguồn chưa được cung cấp.";
     const hasOff = refs.some((ref) => typeof ref === "string" && ref.startsWith("off:"));
@@ -106,11 +137,23 @@
     const state = typeof field?.evidence_state === "string" ? field.evidence_state : "UNKNOWN";
     const stateElement = make("span", `evidence-state ${state.toLowerCase()}`, stateLabels[state] || "Trạng thái chưa rõ");
     item.append(stateElement);
-    const value = displayValue(field?.value);
-    const paragraph = make("p", `evidence-value${value ? "" : " muted"}`, value || "Chưa có thông tin trong dữ liệu hiện tại.");
-    item.append(paragraph);
+    if (state === "CONFLICT" && Array.isArray(field?.alternatives) && field.alternatives.length) {
+      const alternatives = make("ul", "conflict-list");
+      for (const alternative of field.alternatives) {
+        const sourceName = sourceDescription(alternative.source_ref ? [alternative.source_ref] : []);
+        const alternativeValue = displayValue(alternative.value) || "Không có giá trị cụ thể";
+        alternatives.append(make("li", "", `${sourceName}: ${alternativeValue}`));
+      }
+      item.append(alternatives);
+    } else {
+      const value = key === "nutrition" ? nutritionValue(field?.value) : displayValue(field?.value);
+      const paragraph = make("p", `evidence-value${value ? "" : " muted"}`, value || "Chưa có thông tin trong dữ liệu hiện tại.");
+      item.append(paragraph);
+    }
     const source = make("p", "evidence-source", `Nguồn: ${sourceDescription(field?.source_refs)}`);
     item.append(source);
+    const warnings = Array.isArray(field?.warnings) ? field.warnings.map((warning) => warningLabels[warning]).filter(Boolean) : [];
+    for (const warning of warnings) item.append(make("p", "evidence-warning", warning));
     if (field?.source_refs?.some((ref) => typeof ref === "string" && ref.startsWith("off:"))) {
       const link = document.createElement("a");
       link.href = `https://world.openfoodfacts.org/product/${encodeURIComponent(gtin)}`;
@@ -137,6 +180,12 @@
     else if (mode === "open_food_facts") meta.append(make("span", "tag", "Nguồn Open Food Facts"));
     else meta.append(make("span", "tag", "Nguồn dữ liệu chưa phân loại"));
     if (product.freshness?.stale) meta.append(make("span", "tag conflict", "Dữ liệu có thể đã cũ"));
+    if (product.freshness?.source_fetched_at) {
+      const fetched = new Date(product.freshness.source_fetched_at);
+      if (!Number.isNaN(fetched.valueOf())) {
+        meta.append(make("span", "tag", `Nguồn cập nhật ${new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(fetched)}`));
+      }
+    }
     productCard.append(meta);
 
     const list = make("div", "evidence-list");
@@ -150,11 +199,12 @@
     productCard.append(make("p", "safety-reminder", "Hãy kiểm tra nhãn trên bao bì thực tế. Thông tin thiếu, cũ hoặc không thống nhất không thể dùng để kết luận sản phẩm an toàn hay phù hợp với bạn."));
 
     const speechParts = [name];
-    for (const key of ["ingredients_text", "allergens", "may_contain_allergens"]) {
+    for (const key of ["ingredients_text", "allergens", "may_contain_allergens", "nutrition"]) {
       const field = fields[key];
       if (!field) continue;
       const stateText = stateLabels[field.evidence_state] || stateLabels.UNKNOWN;
-      speechParts.push(`${labels[key] || key}. ${stateText}. ${displayValue(field.value) || "Chưa có thông tin."}`);
+      const value = key === "nutrition" ? nutritionValue(field.value) : displayValue(field.value);
+      speechParts.push(`${labels[key] || key}. ${stateText}. ${value || "Chưa có thông tin."}`);
     }
     speechParts.push("Hãy kiểm tra bao bì thực tế. Thông tin này không xác nhận sản phẩm an toàn hoặc phù hợp với bạn.");
     currentSpeech = speechParts.join(". ");
@@ -188,6 +238,8 @@
       if (response.ok) {
         renderProduct(body, gtin);
         resultStatus.textContent = "Đã tải bản ghi. Hãy xem nguồn và trạng thái của từng trường thông tin.";
+      } else if (response.status === 202) {
+        resultStatus.textContent = "Đang có lượt tra cứu mã này. Hãy đợi một chút rồi thử lại.";
       } else if (response.status === 404) {
         resultStatus.textContent = body.code === "LOCAL_DEMO_NOT_FOUND"
           ? "Chưa có bản ghi trong catalogue đang chạy. Điều này không có nghĩa sản phẩm không tồn tại."

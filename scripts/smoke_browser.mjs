@@ -106,6 +106,37 @@ try {
     throw new Error('Unknown catalogue result did not preserve the limited-source meaning');
   }
 
+  const conflictProduct = {
+    gtin: '4006381333931',
+    data_mode: 'open_food_facts',
+    freshness: { source_fetched_at: '2026-11-08T10:00:00Z', stale: false },
+    fields: {
+      name: { value: 'Bánh thử nghiệm', evidence_state: 'PRESENT', source_refs: ['off:4006381333931:1'], warnings: [], alternatives: [] },
+      ingredients_text: {
+        value: null,
+        evidence_state: 'CONFLICT',
+        source_refs: ['off:4006381333931:1', 'review:2'],
+        warnings: ['CONFLICTING_EVIDENCE'],
+        alternatives: [
+          { value: 'Bột mì, đường', source_ref: 'off:4006381333931:1' },
+          { value: 'Bột mì, đường, sữa', source_ref: 'review:2' },
+        ],
+      },
+      nutrition: {
+        value: { 'energy-kcal_100g': 340, 'energy-kcal_unit': 'kcal', fat_100g: 8, fat_unit: 'g' },
+        evidence_state: 'PRESENT', source_refs: ['off:4006381333931:1'], warnings: [], alternatives: [],
+      },
+    },
+  };
+  const mockBody = JSON.stringify(conflictProduct);
+  const installMock = `window.__originalFetch=window.fetch.bind(window); window.fetch=(input, init)=>String(input).startsWith('/v1/products/')?Promise.resolve(new Response(${JSON.stringify(mockBody)},{status:200,headers:{'Content-Type':'application/json'}})):window.__originalFetch(input,init); document.querySelector('#gtin-input').value='4006381333931'; document.querySelector('#lookup-form').requestSubmit(); new Promise(r=>setTimeout(r,500))`;
+  await evaluate(installMock);
+  const evidence = await evaluate("document.querySelector('#product-card').innerText");
+  if (!evidence.includes('Các nguồn không thống nhất') || !evidence.includes('Bột mì, đường, sữa')
+      || !evidence.includes('Năng lượng: 340 kcal / 100 g') || !evidence.includes('Chất béo: 8 g / 100 g')) {
+    throw new Error('Conflict alternatives or per-100g nutrition values were not rendered clearly');
+  }
+
   const cameraOnLoad = await evaluate("({visible:!document.querySelector('#camera-region').hidden, button:!document.querySelector('#start-camera').hidden})");
   if (cameraOnLoad.visible || !cameraOnLoad.button) throw new Error('Camera should remain off until requested');
 
@@ -116,7 +147,7 @@ try {
   const desktopLayout = await evaluate("({width:window.innerWidth,scroll:document.documentElement.scrollWidth})");
   if (desktopLayout.scroll > desktopLayout.width) throw new Error('Desktop page overflows horizontally');
 
-  console.log(JSON.stringify({ browser: 'Chromium', https: 'PASS', invalid_gtin: 'PASS', synthetic_lookup: 'PASS', unknown_lookup: 'PASS', camera_off_by_default: 'PASS', mobile_layout: 'PASS', desktop_layout: 'PASS' }));
+  console.log(JSON.stringify({ browser: 'Chromium', https: 'PASS', invalid_gtin: 'PASS', synthetic_lookup: 'PASS', unknown_lookup: 'PASS', conflicts: 'PASS', nutrition_units: 'PASS', camera_off_by_default: 'PASS', mobile_layout: 'PASS', desktop_layout: 'PASS' }));
 } finally {
   if (socket) socket.close();
   if (chrome && chrome.exitCode === null) {

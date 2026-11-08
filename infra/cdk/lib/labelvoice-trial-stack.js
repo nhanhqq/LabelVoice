@@ -57,6 +57,13 @@ class LabelVoiceTrialStack extends cdk.Stack {
       environment: {
         DATA_TABLE: table.tableName,
         DAILY_LOOKUP_LIMIT: '100',
+        LABELVOICE_OFF_ENABLED: 'false',
+        LABELVOICE_OFF_CONTACT_EMAIL: '',
+        LABELVOICE_OFF_BASE_URL: 'https://world.openfoodfacts.net',
+        OFF_MAX_PER_MINUTE: '10',
+        OFF_MAX_PER_DAY: '25',
+        OFF_CACHE_TTL_SECONDS: '604800',
+        OFF_NEGATIVE_TTL_SECONDS: '21600',
       },
     });
     cdk.Validations.of(assetBucket).acknowledge({
@@ -64,7 +71,7 @@ class LabelVoiceTrialStack extends cdk.Stack {
       reason: 'Each smoke run creates a unique private bucket and immutable object key, then deletes both after CloudFormation has copied the ZIP.',
     });
 
-    table.grant(handlerRole, 'dynamodb:GetItem', 'dynamodb:UpdateItem');
+    table.grant(handlerRole, 'dynamodb:GetItem', 'dynamodb:UpdateItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem');
 
     const apiLogs = new logs.LogGroup(this, 'ApiAccessLogs', {
       logGroupName: '/aws/apigateway/LabelVoiceTrial',
