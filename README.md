@@ -2,7 +2,8 @@
 
 LabelVoice is a responsive Vietnamese website for looking up packaged-food label
 information. It supports manual barcode entry, optional browser camera scanning,
-source/evidence status, and browser speech. There is no native or installable app.
+source/evidence status, browser speech, side-by-side comparison, optional local
+scan history, and on-device Vietnamese OCR. There is no native or installable app.
 
 The local site and API run together and intentionally make no AWS or paid-provider
 calls. Product lookup uses one clearly marked synthetic fixture unless a real data
@@ -22,6 +23,14 @@ Open `http://127.0.0.1:8080/`. The API health check is at
 The only product record is synthetic test data at GTIN `000000000000`; it is not a
 real product and has no ingredient, allergen, or nutrition evidence. The website
 labels it as a test fixture and never interprets missing data as absence.
+
+The interface can compare records without scoring them, enlarge evidence text, and
+read fields aloud. Optional recent history is off by default and stores only barcode
+plus timestamp in this browser; clear it from the page. The label photo reader uses
+locally bundled Tesseract.js and a Vietnamese model. Photos are processed in the
+browser; corrected OCR stays marked unverified in a temporary local view and is never
+sent to the API or saved in scan history. See the [third-party notices](backend/src/labelvoice/web/vendor/THIRD_PARTY_NOTICES.md)
+for licenses.
 
 An optional Open Food Facts adapter is disabled by default. When explicitly enabled
 with a real project contact email, it uses conservative request limits and an

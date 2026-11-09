@@ -18,8 +18,15 @@ The website provides:
   `BarcodeDetector` or permission is denied.
 - Product fields with visible source/evidence state, including `UNKNOWN` and
   `CONFLICT`; missing fields are never presented as proof of absence.
-- Optional browser speech, a keyboard path, semantic headings, live status updates,
+- Optional browser speech and enlarged reading mode with field-by-field speech. The
+  page also provides keyboard navigation, semantic headings, live status updates,
   visible focus, and reduced-motion styling.
+- Side-by-side comparison of two records, preserving field-level source and evidence
+  state without ranking products.
+- Recent barcode history only after opt-in. The browser stores barcode and timestamp
+  only; the page offers a clear action.
+- On-device Vietnamese OCR from a user-selected label photo. OCR remains unverified,
+  can be corrected before display, and never replaces original evidence or goes to the API.
 - No account requirement for the local demonstration and no camera/audio upload.
 
 ## Data and safety
@@ -41,10 +48,16 @@ bounded request controls, and be deleted after verification.
 3. A found synthetic record displays its test-only status and unknown fields.
 4. Camera permission is requested only after pressing the camera button; denial
    leaves manual lookup usable, and camera tracks stop on page exit/background.
-5. Speech can be started by the user and stopped/replaced on a later request.
-6. At narrow and wide widths the page remains readable without horizontal scroll.
-7. Local smoke and unit checks pass; the short AWS smoke deployment is deleted and
-   account resources are checked after teardown.
+5. Speech can be started by the user and stopped/replaced; enlarged reading mode
+   offers field-by-field speech.
+6. Comparison keeps missing or conflicting fields explicit and does not rank products.
+7. Recent history is disabled by default, stores only barcode and time after opt-in,
+   and can be cleared.
+8. OCR assets load from the local server; selected photos are not sent to the API,
+   and OCR evidence stays marked unverified.
+9. At narrow and wide widths the page remains readable without horizontal scroll.
+10. Local smoke and unit checks pass; the short AWS smoke deployment is deleted and
+    account resources are checked after teardown.
 
 Production readiness also requires real, licensed product data, a deployed domain,
 browser/device accessibility review, provider contact details, and a dated cost

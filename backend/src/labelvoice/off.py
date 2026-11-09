@@ -21,7 +21,7 @@ from urllib.request import Request, urlopen
 from labelvoice.evidence import Candidate, EvidenceState, SourceKind, resolve_field
 
 
-FIELDS = "code,product_name,product_name_vi,ingredients_text,ingredients_text_vi,allergens,traces,nutriments,last_modified_t,brands,quantity"
+FIELDS = "code,product_name,product_name_vi,ingredients_text,ingredients_text_vi,allergens,traces,nutriments,last_modified_t,brands,quantity,packaging,countries"
 MAX_RESPONSE_BYTES = 1_048_576
 MAX_CACHE_ITEMS = 500
 
@@ -138,6 +138,10 @@ def normalize_off_product(
     allergens = product.get("allergens")
     traces = product.get("traces")
     nutrition = product.get("nutriments")
+    brands = _preferred_text(product.get("brands"))
+    quantity = _preferred_text(product.get("quantity"))
+    packaging = _preferred_text(product.get("packaging"))
+    countries = _preferred_text(product.get("countries"))
     if not isinstance(nutrition, dict) or not nutrition:
         nutrition = None
     reviewed_fields = reviewed_fields or {}
@@ -156,6 +160,10 @@ def normalize_off_product(
                 EvidenceState.MAY_CONTAIN,
             ),
             "nutrition": _field(nutrition, ref, observed_at, reviewed_fields.get("nutrition")),
+            "brands": _field(brands, ref, observed_at, reviewed_fields.get("brands")),
+            "quantity": _field(quantity, ref, observed_at, reviewed_fields.get("quantity")),
+            "packaging": _field(packaging, ref, observed_at, reviewed_fields.get("packaging")),
+            "countries": _field(countries, ref, observed_at, reviewed_fields.get("countries")),
         },
         "freshness": {"source_fetched_at": fetched_at, "stale": False},
         "source_license": "Open Food Facts ODbL; review attribution and share-alike obligations",

@@ -3,62 +3,193 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f5f5ef">
-    <meta name="description" content="Tra cứu thông tin trên nhãn thực phẩm, nghe nội dung và xem rõ nguồn cùng trạng thái dữ liệu.">
-    <title>LabelVoice — Đọc nhãn thực phẩm</title>
+    <meta name="theme-color" content="#f4f5ef">
+    <meta name="description" content="Tra cứu và đọc nhãn thực phẩm. Xem rõ nguồn, so sánh dữ liệu, nghe nội dung và xử lý ảnh ngay trên thiết bị.">
+    <title>LabelVoice — Đọc nhãn, hiểu rõ từng nguồn</title>
     <link rel="stylesheet" href="/styles.css">
+    <script src="/vendor/tesseract/tesseract.min.js" defer></script>
     <script src="/app.js" defer></script>
+    <script src="/features.js" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Bỏ qua phần đầu trang</a>
     <header class="topbar">
-      <a class="brand" href="/" aria-label="LabelVoice, trang chủ">
-        <span class="brand-mark" aria-hidden="true">L</span>
-        <span>Label<span class="brand-accent">Voice</span></span>
-      </a>
-      <span class="site-label">ĐỌC NHÃN, HIỂU RÕ NGUỒN</span>
+      <div class="topbar-inner">
+        <a class="brand" href="/" aria-label="LabelVoice, trang chủ">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <path d="M9 9v22M14 9v22M20 9v22M26 9v22M31 9v22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+              <circle cx="31" cy="31" r="3.5" fill="#f2b84b" />
+            </svg>
+          </span>
+          <span class="brand-name">Label<span>Voice</span></span>
+        </a>
+        <span class="site-label">ĐỌC NHÃN <span aria-hidden="true">·</span> RÕ TỪNG NGUỒN</span>
+      </div>
     </header>
 
     <main id="main">
       <section class="hero" aria-labelledby="page-title">
         <div class="hero-copy">
-          <p class="eyebrow">THÔNG TIN RÕ RÀNG · TIẾNG VIỆT</p>
-          <h1 id="page-title">Tìm hiểu nhãn thực phẩm<br><span>theo cách của bạn.</span></h1>
-          <p class="intro">Nhập mã vạch hoặc dùng camera. Xem nội dung, trạng thái bằng chứng và nguồn dữ liệu trước khi tự đưa ra lựa chọn.</p>
+          <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> TRA CỨU THỰC PHẨM</p>
+          <h1 id="page-title">Đọc nhãn.<br><span>Hiểu rõ từng nguồn.</span></h1>
+          <p class="intro">Tra cứu bằng mã vạch, xem thông tin đến từ đâu và biết khi dữ liệu còn thiếu hoặc chưa thống nhất.</p>
+          <div class="hero-signals" aria-label="Nguyên tắc dữ liệu">
+            <span><i aria-hidden="true"></i>Nguồn luôn được ghi rõ</span>
+            <span><i aria-hidden="true"></i>Thiếu dữ liệu được nói rõ</span>
+          </div>
         </div>
-        <div class="hero-note" aria-label="Lưu ý về dữ liệu">
-          <span class="note-icon" aria-hidden="true">i</span>
-          <p>Thông tin tham khảo có thể thiếu hoặc cũ. LabelVoice không xác nhận thực phẩm an toàn, phù hợp hay không gây dị ứng.</p>
-        </div>
+
+        <section class="lookup-panel" aria-labelledby="lookup-title">
+          <div class="lookup-topline">
+            <div>
+              <p class="eyebrow">BẮT ĐẦU TỪ MÃ VẠCH</p>
+              <h2 id="lookup-title">Tìm sản phẩm</h2>
+            </div>
+            <span class="connection" id="connection-state" role="status" aria-live="polite">
+              <span class="connection-dot" aria-hidden="true"></span>
+              <span>Đang kết nối…</span>
+            </span>
+          </div>
+
+          <form id="lookup-form" novalidate>
+            <label class="field-label" for="gtin-input">Mã vạch sản phẩm</label>
+            <div class="input-row">
+              <input id="gtin-input" name="gtin" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="14" aria-describedby="gtin-help lookup-error demo-scope" placeholder="Ví dụ: 4006381333931…">
+              <button class="button button-primary" type="submit">
+                <svg class="button-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none">
+                  <circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" stroke-width="1.8" />
+                  <path d="m13 13 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+                <span class="button-spinner" aria-hidden="true"></span>
+                <span class="button-label">Tra cứu mã</span>
+              </button>
+            </div>
+            <p class="field-help" id="gtin-help">Nhập 8, 12, 13 hoặc 14 chữ số. Số 0 ở đầu mã được giữ nguyên.</p>
+            <p class="form-error" id="lookup-error" role="alert" hidden></p>
+          </form>
+
+          <div class="demo-note" id="demo-help">
+            <div class="demo-copy">
+              <span class="demo-pill">BẢN DEMO</span>
+              <p id="demo-scope">Dữ liệu local hiện chỉ có một mã minh họa.</p>
+              <code>000000000000</code>
+            </div>
+            <button id="try-demo" class="demo-button" type="button">
+              Thử mã mẫu
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
+                <path d="M4 10h11M10 5l5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="camera-row">
+            <button id="start-camera" class="button button-secondary" type="button">
+              <svg class="button-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none">
+                <path d="M3 7V4h3M14 4h3v3M17 13v3h-3M6 16H3v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M6 8v4M8.7 8v4M11.3 8v4M14 8v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+              Quét bằng camera
+            </button>
+            <button id="stop-camera" class="button button-quiet" type="button" hidden>Dừng camera</button>
+            <span class="camera-hint">Camera chỉ mở khi bạn nhấn. Cần HTTPS hoặc localhost.</span>
+          </div>
+          <div id="camera-region" class="camera-region" hidden>
+            <video id="camera-preview" muted playsinline aria-label="Hình ảnh từ camera để quét mã vạch"></video>
+            <p id="camera-status" class="camera-status" role="status" aria-live="polite"></p>
+          </div>
+        </section>
       </section>
 
-      <section class="lookup-panel" aria-labelledby="lookup-title">
-        <div class="section-heading">
+      <section class="tools-section" aria-labelledby="tools-title">
+        <div class="tools-heading">
           <div>
-            <p class="eyebrow">TRA CỨU SẢN PHẨM</p>
-            <h2 id="lookup-title">Bắt đầu bằng mã vạch</h2>
+            <p class="eyebrow">CÔNG CỤ ĐỌC NHÃN</p>
+            <h2 id="tools-title">Đọc theo cách phù hợp với bạn</h2>
           </div>
-          <span class="connection" id="connection-state"><span class="connection-dot" aria-hidden="true"></span><span>Đang kết nối…</span></span>
+          <p>Ảnh và lịch sử được xử lý trên thiết bị của bạn.</p>
         </div>
 
-        <form id="lookup-form" novalidate>
-          <label class="field-label" for="gtin-input">Mã vạch sản phẩm</label>
-          <div class="input-row">
-            <input id="gtin-input" name="gtin" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="14" aria-describedby="gtin-help lookup-error" placeholder="Ví dụ: 4006381333931">
-            <button class="button button-primary" type="submit"><span aria-hidden="true">⌕</span> Tra cứu</button>
-          </div>
-          <p class="field-help" id="gtin-help">Nhập 8, 12, 13 hoặc 14 chữ số. Số 0 ở đầu mã được giữ nguyên.</p>
-          <p class="form-error" id="lookup-error" role="alert" hidden></p>
-        </form>
+        <div class="tools-grid">
+          <section class="tool-card history-tool" aria-labelledby="history-title">
+            <div class="tool-card-heading">
+              <span class="tool-icon" aria-hidden="true">↺</span>
+              <div>
+                <p class="eyebrow">TÙY CHỌN</p>
+                <h3 id="history-title">Lịch sử gần đây</h3>
+              </div>
+            </div>
+            <p class="tool-description">Chỉ lưu mã vạch và thời điểm trên thiết bị này. Mặc định tắt; có thể xóa bất cứ lúc nào.</p>
+            <label class="check-row" for="history-opt-in">
+              <input id="history-opt-in" type="checkbox">
+              <span>Lưu các lần tra cứu trên thiết bị này</span>
+            </label>
+            <div id="history-region" class="history-region" hidden>
+              <div class="history-heading">
+                <p class="field-label" id="recent-title">Mã đã tra cứu</p>
+                <button id="clear-history" class="text-button" type="button">Xóa lịch sử</button>
+              </div>
+              <ul id="history-list" class="history-list" aria-labelledby="recent-title"></ul>
+              <p id="history-empty" class="empty-note" hidden>Chưa có mã nào được lưu.</p>
+            </div>
+            <p class="privacy-note">Tắt lưu không xóa dữ liệu cũ; dùng nút “Xóa lịch sử” để xóa ngay.</p>
+          </section>
 
-        <div class="camera-row">
-          <button id="start-camera" class="button button-secondary" type="button"><span aria-hidden="true">▣</span> Quét bằng camera</button>
-          <button id="stop-camera" class="button button-quiet" type="button" hidden>Dừng camera</button>
-          <span class="camera-hint">Camera chỉ hoạt động trên HTTPS hoặc localhost.</span>
-        </div>
-        <div id="camera-region" class="camera-region" hidden>
-          <video id="camera-preview" muted playsinline aria-label="Hình ảnh từ camera để quét mã vạch"></video>
-          <p id="camera-status" class="camera-status" role="status" aria-live="polite"></p>
+          <section class="tool-card compare-tool" aria-labelledby="compare-title">
+            <div class="tool-card-heading">
+              <span class="tool-icon compare-icon" aria-hidden="true">⇄</span>
+              <div>
+                <p class="eyebrow">ĐỐI CHIẾU</p>
+                <h3 id="compare-title">So sánh hai nhãn</h3>
+              </div>
+            </div>
+            <p class="tool-description">Đặt dữ liệu hai mã cạnh nhau. Không chấm điểm hay kết luận sản phẩm nào phù hợp hơn.</p>
+            <button id="open-compare" class="button button-secondary tool-action" type="button" aria-expanded="false" aria-controls="compare-form-region">Nhập hai mã để so sánh</button>
+            <p class="privacy-note">Mỗi trường giữ nguyên nguồn và trạng thái bằng chứng.</p>
+          </section>
+
+          <section class="tool-card ocr-tool" aria-labelledby="ocr-title">
+            <div class="tool-card-heading">
+              <span class="tool-icon image-icon" aria-hidden="true">▧</span>
+              <div>
+                <p class="eyebrow">OCR TRÊN THIẾT BỊ</p>
+                <h3 id="ocr-title">Đọc chữ từ ảnh nhãn</h3>
+              </div>
+              <span class="local-badge">Không tải ảnh lên</span>
+            </div>
+            <p class="tool-description">Chọn hoặc chụp ảnh để nhận dạng tiếng Việt. Bạn có thể sửa văn bản và đối chiếu với ảnh trước khi thêm vào bản xem trên máy.</p>
+            <button id="choose-label-image" class="button button-secondary tool-action" type="button" aria-expanded="false" aria-controls="ocr-workspace">Chụp hoặc chọn ảnh nhãn</button>
+            <button id="enter-manual-text" class="text-button" type="button" aria-expanded="false" aria-controls="ocr-workspace">Nhập văn bản bằng tay, không cần ảnh</button>
+            <input id="label-image" class="visually-hidden" type="file" accept="image/*" capture="environment" tabindex="-1" aria-label="Chọn hoặc chụp ảnh nhãn thực phẩm">
+            <p class="privacy-note">Ảnh và nội dung OCR không được gửi lên máy chủ. Chọn ảnh rõ, đủ sáng và không bị nghiêng để dễ đọc hơn.</p>
+            <div id="ocr-workspace" class="ocr-workspace" hidden>
+              <p id="ocr-status" class="ocr-status" role="status" aria-live="polite"></p>
+              <div class="ocr-preview-wrap">
+                <img id="label-preview" class="label-preview" alt="Ảnh nhãn đang được xử lý trên thiết bị">
+                <div class="ocr-controls">
+                  <label class="field-label" for="ocr-field">Nội dung này thuộc mục nào?</label>
+                  <select id="ocr-field" name="ocr-field">
+                    <option value="ingredients_text">Thành phần</option>
+                    <option value="allergens">Chất gây dị ứng được ghi nhận</option>
+                    <option value="may_contain_allergens">Có thể chứa</option>
+                    <option value="nutrition">Dinh dưỡng</option>
+                    <option value="name">Tên sản phẩm</option>
+                  </select>
+                  <label class="field-label" for="ocr-text">Văn bản nhận dạng (có thể sửa)</label>
+                  <textarea id="ocr-text" rows="6" maxlength="12000" placeholder="Văn bản nhận dạng sẽ xuất hiện ở đây…"></textarea>
+                  <label class="check-row ocr-confirm-row" for="ocr-confirm">
+                    <input id="ocr-confirm" type="checkbox">
+                    <span>Tôi đã đối chiếu và sửa văn bản theo ảnh nhãn.</span>
+                  </label>
+                  <div class="ocr-actions">
+                    <button id="apply-ocr" class="button button-primary" type="button" disabled>Thêm vào bản xem trên máy</button>
+                    <button id="clear-ocr" class="button button-quiet" type="button">Đóng và xóa ảnh</button>
+                  </div>
+                  <p class="privacy-note">Văn bản OCR vẫn được đánh dấu chưa xác minh; thao tác đối chiếu không thay thế thông tin của nhà sản xuất.</p>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </section>
 
@@ -68,27 +199,87 @@
             <p class="eyebrow">KẾT QUẢ TRA CỨU</p>
             <h2 id="result-title">Thông tin sản phẩm</h2>
           </div>
-          <button id="speak-result" class="button button-secondary" type="button" disabled><span aria-hidden="true">◖</span> Nghe thông tin</button>
+          <div class="result-actions">
+            <button id="reading-toggle" class="button button-secondary" type="button" aria-pressed="false">Chế độ chữ lớn</button>
+            <button id="speak-result" class="button button-secondary" type="button" disabled>
+              <svg class="button-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none">
+                <path d="M4 8v4h3l4 3V5L7 8H4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M14 7a4 4 0 0 1 0 6M15.8 4.8a7 7 0 0 1 0 10.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+              <span id="speak-label">Nghe toàn bộ</span>
+            </button>
+            <button id="stop-speech" class="button button-quiet" type="button" hidden>Dừng đọc</button>
+          </div>
         </div>
         <p id="result-status" class="result-status" role="status" aria-live="polite"></p>
         <div id="product-card" class="product-card"></div>
       </section>
 
+      <section id="compare-form-region" class="compare-section" aria-labelledby="compare-form-title" hidden>
+        <div class="compare-heading">
+          <div>
+            <p class="eyebrow">ĐỐI CHIẾU NGUỒN</p>
+            <h2 id="compare-form-title">Đặt hai mã cạnh nhau</h2>
+          </div>
+          <button id="close-compare" class="button button-quiet" type="button">Đóng</button>
+        </div>
+        <p class="compare-intro">Kết quả chỉ phản ánh dữ liệu hiện có. Trường thiếu dữ liệu sẽ giữ trạng thái “chưa có dữ liệu”; đây không phải đánh giá mức độ an toàn hay phù hợp.</p>
+        <form id="compare-form" class="compare-form" novalidate>
+          <div>
+            <label class="field-label" for="compare-gtin-a">Mã sản phẩm A</label>
+            <input id="compare-gtin-a" name="compare-gtin-a" type="text" inputmode="numeric" autocomplete="off" maxlength="14" aria-describedby="compare-error">
+          </div>
+          <div>
+            <label class="field-label" for="compare-gtin-b">Mã sản phẩm B</label>
+            <input id="compare-gtin-b" name="compare-gtin-b" type="text" inputmode="numeric" autocomplete="off" maxlength="14" aria-describedby="compare-error">
+          </div>
+          <button id="compare-submit" class="button button-primary" type="submit">
+            <span class="button-spinner" aria-hidden="true"></span>
+            <span class="button-label">Tải dữ liệu so sánh</span>
+          </button>
+        </form>
+        <p id="compare-error" class="form-error" role="alert" hidden></p>
+        <p id="compare-status" class="result-status" role="status" aria-live="polite"></p>
+        <div id="compare-results" class="compare-results"></div>
+      </section>
+
       <section class="how-it-works" aria-labelledby="how-title">
-        <p class="eyebrow">THÔNG TIN CÓ NGỮ CẢNH</p>
-        <h2 id="how-title">Biết điều gì đã được ghi nhận</h2>
+        <div class="guide-heading">
+          <p class="eyebrow">ĐỌC DỮ LIỆU ĐÚNG NGỮ CẢNH</p>
+          <h2 id="how-title">Mỗi thông tin cần có nguồn</h2>
+        </div>
         <div class="principles">
-          <article><span class="principle-number">01</span><h3>Nguồn đi cùng dữ liệu</h3><p>Mỗi thông tin cần cho biết được ghi nhận từ đâu.</p></article>
-          <article><span class="principle-number">02</span><h3>Thiếu dữ liệu nói là thiếu</h3><p>Chưa có thông tin không có nghĩa là thành phần đó không tồn tại.</p></article>
-          <article><span class="principle-number">03</span><h3>Mâu thuẫn được giữ rõ</h3><p>Nguồn khác nhau có thể mô tả sản phẩm khác nhau; hãy kiểm tra bao bì thực tế.</p></article>
+          <article class="principle-card">
+            <span class="principle-number">01</span>
+            <h3>Nguồn đi cùng dữ liệu</h3>
+            <p>Xem thông tin được ghi nhận từ đâu và khi nào.</p>
+          </article>
+          <article class="principle-card">
+            <span class="principle-number">02</span>
+            <h3>Chưa biết nghĩa là chưa biết</h3>
+            <p>Thông tin còn thiếu không chứng minh thành phần đó không có.</p>
+          </article>
+          <article class="principle-card">
+            <span class="principle-number">03</span>
+            <h3>Đối chiếu bao bì thực tế</h3>
+            <p>Nguồn có thể cũ hoặc khác phiên bản sản phẩm bạn đang cầm.</p>
+          </article>
         </div>
       </section>
     </main>
 
     <footer class="footer">
-      <a class="brand footer-brand" href="/" aria-label="LabelVoice, về đầu trang"><span class="brand-mark" aria-hidden="true">L</span><span>Label<span class="brand-accent">Voice</span></span></a>
-      <p>Công cụ hỗ trợ đọc và tìm hiểu nhãn. Luôn đối chiếu bao bì sản phẩm đang cầm trên tay.</p>
-      <p class="footer-small">Dữ liệu sản phẩm Open Food Facts được cung cấp theo giấy phép ODbL. <a href="https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side/">Xem giấy phép và cách ghi nguồn</a>. LabelVoice không sử dụng ảnh sản phẩm.</p>
+      <a class="brand footer-brand" href="/" aria-label="LabelVoice, về đầu trang">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path d="M9 9v22M14 9v22M20 9v22M26 9v22M31 9v22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+            <circle cx="31" cy="31" r="3.5" fill="#f2b84b" />
+          </svg>
+        </span>
+        <span class="brand-name">Label<span>Voice</span></span>
+      </a>
+      <p class="footer-note">Công cụ hỗ trợ đọc nhãn. Luôn đối chiếu với bao bì sản phẩm thực tế.</p>
+      <p class="footer-small">Dữ liệu Open Food Facts được cung cấp theo giấy phép ODbL. <a href="https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side/">Xem giấy phép và cách ghi nguồn</a>. OCR chạy trên thiết bị với thư viện Tesseract.js và mô hình tiếng Việt; xem <a href="/vendor/THIRD_PARTY_NOTICES.md">thông tin giấy phép</a>.</p>
     </footer>
   </body>
 </html>

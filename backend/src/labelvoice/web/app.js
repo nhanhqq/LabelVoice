@@ -2,12 +2,15 @@
   "use strict";
 
   const form = document.querySelector("#lookup-form");
+  const submitButton = document.querySelector('#lookup-form button[type="submit"]');
+  const submitLabel = submitButton.querySelector('.button-label');
   const input = document.querySelector("#gtin-input");
   const error = document.querySelector("#lookup-error");
   const resultSection = document.querySelector("#result-section");
   const resultStatus = document.querySelector("#result-status");
   const productCard = document.querySelector("#product-card");
   const speakButton = document.querySelector("#speak-result");
+  const demoButton = document.querySelector('#try-demo');
   const connection = document.querySelector("#connection-state");
   const startCameraButton = document.querySelector("#start-camera");
   const stopCameraButton = document.querySelector("#stop-camera");
@@ -18,6 +21,7 @@
   let cameraTimer = null;
   let requestController = null;
   let currentSpeech = "";
+  let currentGtin = "";
 
   const labels = {
     name: "Tên sản phẩm",
@@ -128,9 +132,11 @@
     if (!Array.isArray(refs) || refs.length === 0) return "Nguồn chưa được cung cấp.";
     const hasOff = refs.some((ref) => typeof ref === "string" && ref.startsWith("off:"));
     const hasReview = refs.some((ref) => typeof ref === "string" && (ref.startsWith("review:") || ref.startsWith("curated:")));
+    const hasOcr = refs.some((ref) => typeof ref === "string" && ref.startsWith("ocr:"));
     const names = [];
     if (hasOff) names.push("Open Food Facts");
     if (hasReview) names.push("bản ghi đã rà soát");
+    if (hasOcr) names.push("văn bản OCR trên thiết bị");
     if (!names.length) names.push("bản ghi thử nghiệm");
     return names.join(" · ");
   }
@@ -156,6 +162,8 @@
       item.append(paragraph);
     }
     const source = make("p", "evidence-source", `Nguồn: ${sourceDescription(field?.source_refs)}`);
+    const observedAt = field?.observed_at ? new Date(field.observed_at) : null;
+    if (observedAt && !Number.isNaN(observedAt.valueOf())) source.append(` · Ghi nhận ${new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(observedAt)}`);
     item.append(source);
     const warnings = Array.isArray(field?.warnings) ? field.warnings.map((warning) => warningLabels[warning]).filter(Boolean) : [];
     for (const warning of warnings) item.append(make("p", "evidence-warning", warning));
@@ -171,6 +179,8 @@
   }
 
   function renderProduct(product, gtin) {
+    currentGtin = gtin;
+    window.LabelVoiceState = { product, gtin, localOnly: Boolean(product.local_only), speechText: "" };
     productCard.replaceChildren();
     currentSpeech = "";
     const fields = product && typeof product.fields === "object" ? product.fields : {};
@@ -181,10 +191,11 @@
     const meta = make("div", "product-meta");
     meta.append(make("span", "tag", `Mã ${gtin}`));
     const mode = product.data_mode || "unknown";
+    productCard.dataset.mode = mode;
     if (mode === "synthetic_fixture") meta.append(make("span", "tag synthetic", "Fixture tổng hợp · chỉ dùng thử nghiệm"));
     else if (mode === "open_food_facts") meta.append(make("span", "tag", "Nguồn Open Food Facts"));
     else meta.append(make("span", "tag", "Nguồn dữ liệu chưa phân loại"));
-    if (product.freshness?.stale) meta.append(make("span", "tag conflict", "Dữ liệu có thể đã cũ"));
+    if (product.freshness?.stale && mode !== "synthetic_fixture") meta.append(make("span", "tag conflict", "Dữ liệu có thể đã cũ"));
     if (product.freshness?.source_fetched_at) {
       const fetched = new Date(product.freshness.source_fetched_at);
       if (!Number.isNaN(fetched.valueOf())) {
@@ -194,7 +205,7 @@
     productCard.append(meta);
 
     const list = make("div", "evidence-list");
-    const preferred = ["ingredients_text", "allergens", "may_contain_allergens", "nutrition", "brands", "quantity"];
+    const preferred = ["ingredients_text", "allergens", "may_contain_allergens", "nutrition", "brands", "quantity", "packaging", "countries"];
     for (const key of preferred) {
       if (fields[key]) list.append(renderField(key, fields[key], gtin));
     }
@@ -213,6 +224,7 @@
     }
     speechParts.push("Hãy kiểm tra bao bì thực tế. Thông tin này không xác nhận sản phẩm an toàn hoặc phù hợp với bạn.");
     currentSpeech = speechParts.join(". ");
+    if (window.LabelVoiceState?.gtin === gtin) window.LabelVoiceState.speechText = currentSpeech;
     speakButton.disabled = !("speechSynthesis" in window);
   }
 
@@ -227,11 +239,20 @@
     const controller = new AbortController();
     requestController = controller;
     const timeout = window.setTimeout(() => controller.abort(), 6000);
+    currentGtin = gtin;
+    window.LabelVoiceState = { product: null, gtin, localOnly: false, speechText: "" };
+    const shouldRevealResult = resultSection.hidden;
     resultSection.hidden = false;
+    if (shouldRevealResult) {
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.requestAnimationFrame(() => resultSection.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" }));
+    }
     resultStatus.textContent = "Đang tìm trong nguồn dữ liệu…";
     productCard.replaceChildren();
     speakButton.disabled = true;
-    form.querySelector("button[type=submit]").disabled = true;
+    submitButton.disabled = true;
+    submitButton.setAttribute("aria-busy", "true");
+    submitLabel.textContent = "Đang tra cứu…";
     try {
       const response = await fetch(`/v1/products/${encodeURIComponent(gtin)}`, {
         method: "GET",
@@ -266,7 +287,9 @@
       }
     } finally {
       window.clearTimeout(timeout);
-      form.querySelector("button[type=submit]").disabled = false;
+      submitButton.disabled = false;
+      submitButton.removeAttribute("aria-busy");
+      submitLabel.textContent = "Tra cứu mã";
     }
   }
 
@@ -338,6 +361,10 @@
     }
   }
 
+  demoButton.addEventListener("click", () => {
+    input.value = "000000000000";
+    lookup(input.value);
+  });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     lookup(input.value);
@@ -346,16 +373,21 @@
   startCameraButton.addEventListener("click", startCamera);
   stopCameraButton.addEventListener("click", () => stopCamera());
   speakButton.addEventListener("click", () => {
-    if (!currentSpeech || !("speechSynthesis" in window)) return;
+    const speechText = window.LabelVoiceState?.gtin === currentGtin ? (window.LabelVoiceState.speechText || currentSpeech) : currentSpeech;
+    if (!speechText || !("speechSynthesis" in window)) return;
     const vietnameseVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith("vi"));
     if (!vietnameseVoice) {
       resultStatus.textContent = "Trình duyệt chưa cung cấp giọng tiếng Việt. Hãy cài giọng vi-VN trong thiết bị để nghe thông tin.";
       return;
     }
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(currentSpeech);
+    const utterance = new SpeechSynthesisUtterance(speechText);
     utterance.lang = "vi-VN";
     utterance.voice = vietnameseVoice;
+    const stopButton = document.querySelector("#stop-speech");
+    utterance.onstart = () => { if (stopButton) stopButton.hidden = false; };
+    utterance.onend = () => { if (stopButton) stopButton.hidden = true; };
+    utterance.onerror = () => { if (stopButton) stopButton.hidden = true; };
     window.speechSynthesis.speak(utterance);
   });
   window.addEventListener("pagehide", () => {

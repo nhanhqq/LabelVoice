@@ -23,6 +23,17 @@ class Handler(BaseHTTPRequestHandler):
         "/index.html": "index.html",
         "/styles.css": "styles.css",
         "/app.js": "app.js",
+        "/features.js": "features.js",
+        "/vendor/THIRD_PARTY_NOTICES.md": "vendor/THIRD_PARTY_NOTICES.md",
+        "/vendor/tesseract/LICENSE.md": "vendor/tesseract/LICENSE.md",
+        "/vendor/tesseract/tesseract.min.js.LICENSE.txt": "vendor/tesseract/tesseract.min.js.LICENSE.txt",
+        "/vendor/tesseract/worker.min.js.LICENSE.txt": "vendor/tesseract/worker.min.js.LICENSE.txt",
+        "/vendor/core/LICENSE": "vendor/core/LICENSE",
+        "/vendor/licenses/TESSDATA_FAST_LICENSE": "vendor/licenses/TESSDATA_FAST_LICENSE",
+        "/vendor/tesseract/tesseract.min.js": "vendor/tesseract/tesseract.min.js",
+        "/vendor/tesseract/worker.min.js": "vendor/tesseract/worker.min.js",
+        "/vendor/core/tesseract-core.wasm.js": "vendor/core/tesseract-core.wasm.js",
+        "/vendor/tessdata/vie.traineddata.gz": "vendor/tessdata/vie.traineddata.gz",
     }
 
     def log_message(self, _format: str, *_args: object) -> None:
@@ -96,13 +107,19 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             self._send(503, {"code": "WEB_ASSET_UNAVAILABLE"})
             return
-        content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        if filename.endswith(".wasm"):
+            content_type = "application/wasm"
+        elif filename.endswith(".traineddata.gz"):
+            content_type = "application/gzip"
+        else:
+            content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        charset = "; charset=utf-8" if filename.endswith((".html", ".css", ".js", ".md")) else ""
         self.send_response(200)
-        self.send_header("Content-Type", f"{content_type}; charset=utf-8")
+        self.send_header("Content-Type", f"{content_type}{charset}")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-cache" if filename == "index.html" else "public, max-age=300")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; script-src 'self'; style-src 'self'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
         self.end_headers()
