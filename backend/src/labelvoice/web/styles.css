@@ -288,6 +288,24 @@ button:disabled { cursor: not-allowed; opacity: .62; transform: none !important;
 .button[aria-pressed="true"] { border-color: #86ad95; background: #d8ebdf; }
 .feature-speak { display: none; min-height: 50px; margin-top: 12px; padding: 9px 14px; border: 1px solid #bed2c5; border-radius: 9px; background: var(--green-soft); color: var(--green-dark); font-size: 16px; font-weight: 700; }
 .feature-speak[data-field="ingredients_text"], body.reading-mode .feature-speak { display: inline-flex; align-items: center; justify-content: center; }
+.feature-speak { display: inline-flex; align-items: center; justify-content: center; }
+.reading-preferences, .speech-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 0; }
+.reading-preferences label { font-size: 17px; font-weight: 700; }
+.reading-preferences select { width: auto; min-width: 120px; margin: 0; font-size: 17px; }
+.speech-status { margin: 0; font-size: 17px; line-height: 1.6; }
+.speech-controls { position: sticky; top: 0; z-index: 20; background: #f4f5ef; border-bottom: 1px solid var(--line); }
+.result-section { scroll-margin-top: 150px; }
+.additional-tools > summary { min-height: 56px; padding: 16px; cursor: pointer; font-size: 18px; font-weight: 700; color: var(--green-dark); }
+.additional-tools[open] > summary { margin-bottom: 16px; }
+.additional-tools > summary:focus-visible { outline: 3px solid #9bc9ad; outline-offset: 3px; }
+.demo-disclosure { margin-top: 16px; }
+.demo-disclosure > summary { padding: 12px 0; min-height: 48px; cursor: pointer; font-size: 16px; color: var(--green-dark); }
+.photo-crop-frame { position: relative; align-self: start; }
+.photo-crop-frame .label-preview { height: auto; max-height: none; }
+.photo-crop-frame.selecting { touch-action: none; cursor: crosshair; outline: 3px solid var(--green); }
+.photo-crop-box { position: absolute; border: 3px solid #ffcc40; background: rgb(255 204 64 / 15%); pointer-events: none; }
+body.reading-mode .intro, body.reading-mode .field-help, body.reading-mode .tool-description, body.reading-mode .field-label { font-size: 20px; line-height: 1.7; }
+body.reading-mode .button, body.reading-mode input, body.reading-mode select, body.reading-mode textarea { font-size: 20px; min-height: 54px; }
 .speech-privacy-note { max-width: 800px; margin: 0 0 15px; color: var(--muted); font-size: 12px; line-height: 1.55; }
 .result-actions #speech-audio { width: min(100%, 320px); min-height: 44px; }
 .identity-note { margin: 0; padding: 12px 14px; border-left: 3px solid #d49a35; border-radius: 0 9px 9px 0; background: #fff8e9; color: #544a37; font-size: 12px; line-height: 1.6; }

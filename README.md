@@ -10,6 +10,18 @@ Product lookup uses one clearly marked synthetic fixture unless a real data sour
 is explicitly configured. See [web scope](WEB_SCOPE.md) and the
 [implementation plan](LabelVoice_Master_Implementation_Plan_v3.md).
 
+## Architecture
+
+[![LabelVoice AWS architecture: browser processing, production API, cache, monitoring and deployment](docs/diagrams/LabelVoice_Combined_Flows.png)](docs/diagrams/LabelVoice_Combined_Flows.png)
+
+[Editable Draw.io diagram](docs/diagrams/LabelVoice_Combined_Flows.drawio) ·
+[SVG version](docs/diagrams/LabelVoice_Combined_Flows.svg) ·
+[AWS service inventory](docs/diagrams/AWS_SERVICE_INVENTORY.md)
+
+The diagram shows the browser, local-development and CDK production paths. It lists
+seven AWS services across runtime and deployment; AWS CDK is shown separately as
+tooling. Resources shown are defined in code, not an assertion of live deployment.
+
 ## Run locally
 
 ```sh

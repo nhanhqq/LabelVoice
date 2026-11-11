@@ -36,6 +36,8 @@ class Handler(BaseHTTPRequestHandler):
         "/app.js": "app.js",
         "/features.js": "features.js",
         "/speech.js": "speech.js",
+        "/vendor/zxing/zxing.min.js": "vendor/zxing/zxing.min.js",
+        "/vendor/zxing/LICENSE": "vendor/zxing/LICENSE",
         "/vendor/THIRD_PARTY_NOTICES.md": "vendor/THIRD_PARTY_NOTICES.md",
         "/vendor/tesseract/LICENSE.md": "vendor/tesseract/LICENSE.md",
         "/vendor/tesseract/tesseract.min.js.LICENSE.txt": "vendor/tesseract/tesseract.min.js.LICENSE.txt",

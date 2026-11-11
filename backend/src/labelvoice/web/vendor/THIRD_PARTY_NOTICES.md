@@ -1,5 +1,7 @@
 # Third-party notices
 
+- [ZXing JS 0.23.0](https://github.com/zxing-js/library), Apache-2.0. Local barcode decoding; license: [`zxing/LICENSE`](zxing/LICENSE). Distribution obtained from the pinned `@zxing/library@0.23.0` npm package.
+
 LabelVoice bundles a local browser OCR engine and Vietnamese recognition model so image text is processed on the device without a CDN or image upload.
 
 - [Tesseract.js 7.0.0](https://github.com/naptha/tesseract.js), Apache-2.0. License: [`tesseract/LICENSE.md`](tesseract/LICENSE.md). Bundled distribution notices: [`tesseract/tesseract.min.js.LICENSE.txt`](tesseract/tesseract.min.js.LICENSE.txt) and [`tesseract/worker.min.js.LICENSE.txt`](tesseract/worker.min.js.LICENSE.txt).

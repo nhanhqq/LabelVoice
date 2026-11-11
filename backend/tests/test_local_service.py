@@ -183,6 +183,7 @@ class LocalHTTPTests(unittest.TestCase):
             ("/", "LabelVoice — Đọc nhãn, hiểu rõ từng nguồn", "text/html"),
             ("/styles.css", ".lookup-panel", "text/css"),
             ("/app.js", "BarcodeDetector", "text/javascript"),
+            ("/vendor/zxing/zxing.min.js", "MultiFormatReader", "text/javascript"),
         ):
             with self.subTest(path=path):
                 with urlopen(self.base + path, timeout=2) as response:

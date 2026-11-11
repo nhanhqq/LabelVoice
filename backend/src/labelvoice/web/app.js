@@ -438,6 +438,7 @@
       window.requestAnimationFrame(() => resultSection.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" }));
     }
     resultStatus.textContent = "Đang tìm trong nguồn dữ liệu…";
+    document.querySelector("#lookup-recovery").hidden = true;
     productCard.replaceChildren();
     speakButton.disabled = true;
     submitButton.disabled = true;
@@ -451,11 +452,12 @@
         signal: controller.signal,
       });
       const body = await response.json();
-      if (response.ok) {
+      if (requestController !== controller || controller.signal.aborted) return;
+      if (response.status === 202) {
+        resultStatus.textContent = "Đang có lượt tra cứu mã này. Hãy đợi một chút rồi thử lại.";
+      } else if (response.ok && body?.fields && typeof body.fields === "object") {
         renderProduct(body, gtin);
         resultStatus.textContent = "Đã tải bản ghi. Hãy xem nguồn và trạng thái của từng trường thông tin.";
-      } else if (response.status === 202) {
-        resultStatus.textContent = "Đang có lượt tra cứu mã này. Hãy đợi một chút rồi thử lại.";
       } else if (response.status === 404) {
         resultStatus.textContent = body.code === "LOCAL_DEMO_NOT_FOUND"
           ? "Chưa có bản ghi trong catalogue đang chạy. Điều này không có nghĩa sản phẩm không tồn tại."
@@ -469,6 +471,7 @@
       }
       setConnection(true, "Đã kết nối API");
     } catch (cause) {
+      if (requestController !== controller) return;
       if (cause.name === "AbortError") {
         resultStatus.textContent = "Yêu cầu đã hết thời gian hoặc được thay thế. Hãy thử lại.";
       } else {
@@ -477,13 +480,17 @@
       }
     } finally {
       window.clearTimeout(timeout);
+      if (requestController !== controller) return;
       submitButton.disabled = false;
       submitButton.removeAttribute("aria-busy");
       submitLabel.textContent = "Tra cứu mã";
+      document.querySelector("#lookup-recovery").hidden = Boolean(window.LabelVoiceState?.product);
     }
   }
 
+  let cameraRun = 0;
   function stopCamera(message = "Đã dừng camera.") {
+    cameraRun += 1;
     if (cameraTimer !== null) window.clearTimeout(cameraTimer);
     cameraTimer = null;
     if (cameraStream) cameraStream.getTracks().forEach((track) => track.stop());
@@ -495,13 +502,15 @@
     if (message) cameraStatus.textContent = message;
   }
 
-  async function scanFrame(detector) {
-    if (!cameraStream || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-      cameraTimer = window.setTimeout(() => scanFrame(detector), 250);
+  async function scanFrame(detector, run) {
+    if (run !== cameraRun || !cameraStream) return;
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      cameraTimer = window.setTimeout(() => scanFrame(detector, run), 250);
       return;
     }
     try {
       const results = await detector.detect(video);
+      if (run !== cameraRun) return;
       const candidate = results.find((item) => checkDigitIsValid(item.rawValue || ""));
       if (candidate) {
         const code = candidate.rawValue;
@@ -510,8 +519,9 @@
         await lookup(code);
         return;
       }
-      cameraTimer = window.setTimeout(() => scanFrame(detector), 250);
+      cameraTimer = window.setTimeout(() => scanFrame(detector, run), 350);
     } catch {
+      if (run !== cameraRun) return;
       stopCamera("Camera không đọc được hình ảnh. Hãy nhập mã bằng tay.");
     }
   }
@@ -520,31 +530,54 @@
     clearError();
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       cameraRegion.hidden = false;
-      cameraStatus.textContent = "Trình duyệt yêu cầu HTTPS hoặc localhost để dùng camera. Bạn vẫn có thể nhập mã bằng tay.";
+      cameraStatus.textContent = "Camera chưa dùng được ở trang này. Bạn có thể chọn ảnh nhãn hoặc nhập dãy số dưới mã vạch.";
       return;
     }
-    if (!("BarcodeDetector" in window)) {
-      cameraRegion.hidden = false;
-      cameraStatus.textContent = "Trình duyệt này chưa hỗ trợ quét mã vạch trực tiếp. Hãy nhập mã bằng tay.";
-      return;
-    }
+    stopCamera("");
+    const run = cameraRun;
+    cameraRegion.hidden = false;
+    startCameraButton.hidden = true;
+    stopCameraButton.hidden = false;
+    cameraStatus.textContent = "Đang mở camera. Bạn có thể bấm Dừng camera nếu không muốn tiếp tục.";
     try {
-      const supported = await BarcodeDetector.getSupportedFormats();
-      const formats = ["ean_8", "ean_13", "upc_a", "itf"].filter((format) => supported.includes(format));
-      if (formats.length === 0) throw new Error("Không có định dạng mã phù hợp.");
-      const detector = new BarcodeDetector({ formats });
-      cameraStream = await navigator.mediaDevices.getUserMedia({
+      let detector;
+      if ("BarcodeDetector" in window) {
+        try {
+        const supported = await BarcodeDetector.getSupportedFormats();
+        const formats = ["ean_8", "ean_13", "upc_a"].filter((format) => supported.includes(format));
+        if (formats.length) detector = new BarcodeDetector({ formats });
+        } catch { /* Use the bundled reader if native detection is unavailable. */ }
+      }
+      if (!detector && window.ZXing) {
+        const z = window.ZXing;
+        const reader = new z.MultiFormatReader();
+        const hints = new Map([[z.DecodeHintType.POSSIBLE_FORMATS,[z.BarcodeFormat.EAN_13,z.BarcodeFormat.EAN_8,z.BarcodeFormat.UPC_A]]]);
+        detector = { detect(frame) {
+          const canvas = document.createElement("canvas");
+          canvas.width=frame.videoWidth;canvas.height=frame.videoHeight;
+          canvas.getContext("2d").drawImage(frame,0,0);
+          try { return [{rawValue:reader.decode(new z.BinaryBitmap(new z.HybridBinarizer(new z.HTMLCanvasElementLuminanceSource(canvas))),hints).getText()}]; }
+          catch { return []; }
+        }};
+      }
+      if (!detector) throw new Error("Chưa tải được bộ quét mã.");
+      if (run !== cameraRun) return;
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
       });
+      if (run !== cameraRun) { stream.getTracks().forEach((track)=>track.stop()); return; }
+      cameraStream = stream;
       video.srcObject = cameraStream;
       await video.play();
+      if (run !== cameraRun) return;
       cameraRegion.hidden = false;
       cameraStatus.textContent = "Đưa mã vạch vào giữa khung hình. Bạn có thể dừng camera bất kỳ lúc nào.";
       startCameraButton.hidden = true;
       stopCameraButton.hidden = false;
-      scanFrame(detector);
+      scanFrame(detector, run);
     } catch {
+      if (run !== cameraRun) return;
       stopCamera("");
       cameraRegion.hidden = false;
       cameraStatus.textContent = "Không mở được camera hoặc chưa được cấp quyền. Cho phép camera trong trình duyệt hoặc nhập mã bằng tay.";
@@ -559,6 +592,8 @@
     event.preventDefault();
     lookup(input.value);
   });
+  document.querySelector("#retry-lookup").addEventListener("click", () => lookup(currentGtin || input.value));
+  document.querySelector("#lookup-read-photo").addEventListener("click", () => document.querySelector("#choose-label-image").click());
   input.addEventListener("input", clearError);
   startCameraButton.addEventListener("click", startCamera);
   stopCameraButton.addEventListener("click", () => stopCamera());

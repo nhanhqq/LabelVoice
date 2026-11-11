@@ -1,5 +1,17 @@
 # LabelVoice local website and API
 
+Photo reading first tries local EAN-13/EAN-8/UPC-A barcode decoding using bundled
+ZXing 0.23.0 and validates the GTIN checksum. The user explicitly starts lookup
+after seeing the decoded code. QR links are not treated as product barcodes.
+Text mode supports selecting a rectangular region on the photo, scaling and
+grayscale preprocessing. OCR first tries block layout on color pixels, then sparse
+layout on grayscale pixels when uncertain. Results at confidence 70+ enter the
+editable field; 35–69 remain an optional uncertain draft that users can explicitly
+bring into the editor. Very low confidence output is not automatically spoken.
+Confidence measures the engine's estimate, not image quality. This is a usability gate,
+not a guarantee that accepted text is correct; users still review the label.
+Photo pixels remain in the browser. Only the decoded barcode is sent on lookup.
+
 The local server hosts the responsive website and local API on the same origin.
 It binds to loopback and makes no cloud-provider calls by default. The product
 lookup API is read-only; an optional speech route synthesizes audio. There is no

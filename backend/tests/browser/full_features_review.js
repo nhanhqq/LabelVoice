@@ -1,0 +1,51 @@
+async page => {
+ const check=(condition,message)=>{if(!condition)throw new Error(message);};
+ const field=value=>({value,evidence_state:value===null?'UNKNOWN':'PRESENT',source_refs:['off:test'],warnings:[],alternatives:[]});
+ const product={gtin:'8934673576390',data_mode:'open_food_facts',fields:{name:field('Sữa mẫu'),brands:field('Vinamilk'),quantity:field('1 l'),ingredients_text:field('Sữa bò và vitamin A.'),allergens:field(null),nutrition:field({'energy-kcal_100g':60.3,'energy-kcal_unit':'kcal'})}};
+ let status=200;
+ await page.route('**/v1/products/*',route=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(status===200?product:{code:'TEST_RESPONSE'})}));
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:8080/');
+ await page.evaluate(()=>localStorage.clear());await page.reload();
+ const submit=async code=>{await page.locator('#gtin-input').fill(code);await page.locator('#lookup-form').evaluate(el=>el.requestSubmit());await page.waitForFunction(()=>!document.querySelector('#lookup-form button[type=submit]').disabled);};
+ await submit('123');check(await page.locator('#lookup-error').isVisible(),'Invalid barcode not explained');
+ for(const code of [202,404,429,503,500]){
+  status=code;await submit('8934673576390');
+  check(await page.locator('#product-card .product-name').count()===0,'HTTP '+code+' showed successful product');
+  check(await page.locator('#speak-result').isDisabled(),'Failure can be read as a successful product');
+  if(code===202)check((await page.locator('#result-status').textContent()).includes('Đang có lượt'),'202 waiting guidance missing');
+ }
+ status=200;
+ await page.locator('.additional-tools > summary').click();
+ await page.locator('#history-opt-in').check();await submit('8934673576390');
+ check(await page.locator('.history-code').count()===1,'History not added');
+ await page.locator('.history-code').click();await page.locator('#product-card .product-name').waitFor();
+ await page.locator('#clear-history').click();check(await page.locator('.history-code').count()===0,'History not cleared');
+ await page.locator('#watch-input').fill('sữa');await page.locator('#watch-form').evaluate(el=>el.requestSubmit());
+ check(await page.locator('#watch-list li').count()===1,'Watch word not added');
+ await page.locator('#watch-input').fill('sữa');await page.locator('#watch-form').evaluate(el=>el.requestSubmit());
+ check(await page.locator('#watch-list li').count()===1,'Duplicate watch word added');
+ await page.locator('#watch-save-opt-in').check();
+ check((await page.locator('#watch-results-content').textContent()).toLowerCase().includes('sữa'),'Watch word not matched');
+ await page.locator('#watch-list button').click();check(await page.locator('#watch-list li').count()===0,'Watch word not removed');
+ await page.locator('#watch-input').fill('vitamin');await page.locator('#watch-form').evaluate(el=>el.requestSubmit());
+ await page.locator('#clear-watch-list').click();check(await page.locator('#watch-list li').count()===0,'Watch list not cleared');
+ await page.locator('#open-compare').click();
+ await page.locator('#compare-form').evaluate(el=>el.requestSubmit());check(await page.locator('#compare-error').isVisible(),'Invalid comparison not explained');
+ await page.locator('#compare-gtin-a').fill('8934673576390');await page.locator('#compare-gtin-b').fill('8935005801135');
+ await page.locator('#compare-form').evaluate(el=>el.requestSubmit());await page.locator('.compare-products').waitFor();
+ await page.locator('#close-compare').click();check(!await page.locator('#compare-form-region').isVisible(),'Comparison not closed');
+ await page.locator('#enter-manual-text').click();await page.locator('#ocr-text').fill('Sữa bò tươi, vitamin A và D3.');
+ check(await page.locator('#apply-ocr').isDisabled(),'Unconfirmed text can be applied');
+ await page.locator('#ocr-confirm').check();await page.locator('#apply-ocr').click();
+ check((await page.locator('#product-card').textContent()).includes('Sữa bò tươi, vitamin A và D3.'),'OCR conflict or applied text disappeared');
+ const downloaded=page.waitForEvent('download');await page.locator('#export-summary').click();const download=await downloaded;
+ check(download.suggestedFilename().endsWith('.txt'),'Summary did not download');
+ const stream=await download.createReadStream(),chunks=[];for await(const chunk of stream)chunks.push(chunk);
+ const exported=Buffer.concat(chunks).toString('utf8');
+ check(exported.includes('Sữa bò và vitamin A.')&&exported.includes('Sữa bò tươi, vitamin A và D3.'),'Export lost conflicting source values');
+ await page.locator('#clear-ocr').click();check(!await page.locator('#ocr-workspace').isVisible(),'OCR workspace not closed');
+ await page.locator('.demo-disclosure > summary').click();await page.locator('#try-demo').click();await page.locator('#product-card .product-name').waitFor();
+ check(errors.length===0,errors.join('; '));
+ return {passed:['barcode validation','202/404/429/503/500','history opt-in/replay/clear','watch add/duplicate/match/save/remove/clear','comparison validation/open/close','manual text confirmation/conflict','summary download','OCR close','demo'],errors};
+}
