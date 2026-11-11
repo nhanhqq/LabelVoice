@@ -1,4 +1,4 @@
-"""Local-only HTTP service. It has no AWS or paid provider integrations."""
+"""Local HTTP service with opt-in product lookup and Google speech."""
 
 import json
 import mimetypes
@@ -29,26 +29,7 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ""
     off_client = OpenFoodFactsClient(OFFConfig(False))
     web_root = Path(__file__).with_name("web")
-    web_assets = {
-        "/": "index.html",
-        "/index.html": "index.html",
-        "/styles.css": "styles.css",
-        "/app.js": "app.js",
-        "/features.js": "features.js",
-        "/speech.js": "speech.js",
-        "/vendor/zxing/zxing.min.js": "vendor/zxing/zxing.min.js",
-        "/vendor/zxing/LICENSE": "vendor/zxing/LICENSE",
-        "/vendor/THIRD_PARTY_NOTICES.md": "vendor/THIRD_PARTY_NOTICES.md",
-        "/vendor/tesseract/LICENSE.md": "vendor/tesseract/LICENSE.md",
-        "/vendor/tesseract/tesseract.min.js.LICENSE.txt": "vendor/tesseract/tesseract.min.js.LICENSE.txt",
-        "/vendor/tesseract/worker.min.js.LICENSE.txt": "vendor/tesseract/worker.min.js.LICENSE.txt",
-        "/vendor/core/LICENSE": "vendor/core/LICENSE",
-        "/vendor/licenses/TESSDATA_FAST_LICENSE": "vendor/licenses/TESSDATA_FAST_LICENSE",
-        "/vendor/tesseract/tesseract.min.js": "vendor/tesseract/tesseract.min.js",
-        "/vendor/tesseract/worker.min.js": "vendor/tesseract/worker.min.js",
-        "/vendor/core/tesseract-core.wasm.js": "vendor/core/tesseract-core.wasm.js",
-        "/vendor/tessdata/vie.traineddata.gz": "vendor/tessdata/vie.traineddata.gz",
-    }
+    from labelvoice.web_assets import ASSETS as web_assets
 
     def log_message(self, _format: str, *_args: object) -> None:
         # Barcode values can reveal shopping/health interests; do not log request paths.
@@ -143,7 +124,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if urlsplit(self.path).path != "/v1/speech":
             self._send(405, {"code": "METHOD_NOT_ALLOWED", "message": "Route is read-only"},
-                       {"Allow": "GET, HEAD, POST"})
+                       {"Allow": "GET, HEAD"})
             return
         try:
             content_length = int(self.headers.get("Content-Length", "0"))

@@ -37,6 +37,7 @@ async page => {
  await page.locator('#close-compare').click();check(!await page.locator('#compare-form-region').isVisible(),'Comparison not closed');
  await page.locator('#enter-manual-text').click();await page.locator('#ocr-text').fill('Sữa bò tươi, vitamin A và D3.');
  check(await page.locator('#apply-ocr').isDisabled(),'Unconfirmed text can be applied');
+ await page.locator('#ocr-advanced > summary').click();
  await page.locator('#ocr-confirm').check();await page.locator('#apply-ocr').click();
  check((await page.locator('#product-card').textContent()).includes('Sữa bò tươi, vitamin A và D3.'),'OCR conflict or applied text disappeared');
  const downloaded=page.waitForEvent('download');await page.locator('#export-summary').click();const download=await downloaded;

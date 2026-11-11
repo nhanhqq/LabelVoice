@@ -11,14 +11,15 @@ release, or Android build in scope.
 
 The website provides:
 
-- Manual barcode entry as the primary path, with checksum validation and leading
-  zero preservation.
+- Two primary actions: scan a barcode or photograph a label. Manual barcode entry
+  remains directly available with checksum validation and leading zero preservation.
 - Optional browser camera scanning only after an explicit user action. Camera frames
   stay in the browser; typing remains available when the browser lacks
   `BarcodeDetector` or permission is denied.
 - Product fields with visible source/evidence state, including `UNKNOWN` and
   `CONFLICT`; missing fields are never presented as proof of absence.
-- Optional browser speech and enlarged reading mode with field-by-field speech. The
+- Large reading text and slow playback by default, with saved preferences and
+  field-by-field speech. The
   page also provides keyboard navigation, semantic headings, live status updates,
   visible focus, and reduced-motion styling.
 - Side-by-side comparison of two records, preserving field-level source and evidence

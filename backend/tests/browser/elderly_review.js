@@ -18,6 +18,9 @@ async page => {
   await page.evaluate(() => { localStorage.removeItem('labelvoice.large-text'); localStorage.removeItem('labelvoice.speech-speed'); });
   await page.reload();
   await page.setViewportSize({width:1280,height:900});
+  check(await page.locator('body').evaluate(el=>el.classList.contains('reading-mode')), 'Large text is not the default');
+  check(await page.locator('#speech-speed').inputValue()==='0.8', 'Slow voice is not the default');
+  await page.locator('#reading-toggle').click();
   await page.locator('#reading-toggle').focus();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');

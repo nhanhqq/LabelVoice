@@ -377,3 +377,42 @@ body.reading-mode .evidence-state { font-size: 13px; }
   .history-time { text-align: left; }
   .tool-card-heading { align-items: flex-start; }
 }
+
+/* The reader starts with two large actions, with editing kept optional. */
+.start-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 24px; }
+.start-actions .button { min-height: 76px; padding: 16px; white-space: normal; }
+.start-actions #start-camera { background: var(--green); color: white; }
+.start-actions #start-camera:hover { background: var(--green-dark); }
+.start-actions #quick-label-photo { background: white; border: 2px solid var(--green); }
+.hero-signals { display: none; }
+body.reading-mode .hero { padding-top: 24px; padding-bottom: 28px; }
+body.reading-mode .field-help, body.reading-mode .tool-description { font-size: 18px; line-height: 1.6; }
+body.reading-mode .privacy-note, body.reading-mode .empty-note,
+body.reading-mode .ocr-status, body.reading-mode .source-details summary,
+body.reading-mode .speech-privacy-note { font-size: 16px; line-height: 1.6; }
+body.reading-mode .source-details summary, body.reading-mode .text-button { min-height: 48px; padding-block: 12px; }
+body.reading-mode .connection { font-size: 14px; white-space: normal; }
+body.reading-mode .result-actions { flex-wrap: wrap; }
+.ocr-controls > .button, .photo-options { margin-bottom: 14px; }
+.photo-options > .button { margin-block: 8px; }
+#ocr-advanced { margin-top: 16px; }
+#ocr-advanced[open] > summary { margin-bottom: 16px; }
+#ocr-advanced .check-row { margin-block: 16px; }
+.ocr-workspace.manual-only .photo-crop-frame,
+.ocr-workspace.manual-only .photo-options,
+.ocr-workspace.manual-only #read-photo-text { display: none; }
+body.reading-mode .lookup-topline { align-items: flex-start; flex-wrap: wrap; }
+@media (max-width: 767px) {
+  body.reading-mode .hero { gap: 22px; }
+  body.reading-mode h1 { font-size: 34px; line-height: 1.15; }
+  body.reading-mode .intro { font-size: 18px; margin-bottom: 0; }
+  body.reading-mode .hero-copy > .eyebrow { display: none; }
+  .start-actions .button { padding: 12px 8px; }
+  body.reading-mode .start-actions .button { font-size: 18px; }
+  body.reading-mode .reading-preferences { gap: 8px; }
+  body.reading-mode .reading-preferences .button, body.reading-mode .reading-preferences select { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .button:hover { transform: none; }
+}

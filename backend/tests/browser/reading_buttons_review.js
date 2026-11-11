@@ -21,7 +21,7 @@ async page => {
  await page.locator('.ingredient-source-details summary').click();
  for(const link of await page.locator('.ingredient-source-details a').all())check((await link.getAttribute('href')).startsWith('https://'),'Invalid source link');
  await page.locator('.nutrition-details summary').click();check((await page.locator('.nutrition-details').textContent()).includes('110 mg'),'Nutrition details units wrong');
- await page.locator('#reading-toggle').click();
+ if(await page.locator('#reading-toggle').getAttribute('aria-pressed')!=='true')await page.locator('#reading-toggle').click();
  for(const width of [375,1280]){
   await page.setViewportSize({width,height:900});
   check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Large text overflow '+width);

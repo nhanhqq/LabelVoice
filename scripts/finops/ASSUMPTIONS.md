@@ -20,3 +20,7 @@ Run `make estimate` for the calculated values. The model currently prices API Ga
 - [DynamoDB pricing](https://aws.amazon.com/dynamodb/pricing/)
 - [CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/)
 - Regional published inputs: [API Gateway](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonApiGateway/current/ap-southeast-1/index.json), [Lambda](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-southeast-1/index.json), [DynamoDB](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/current/ap-southeast-1/index.json), [CloudWatch](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/ap-southeast-1/index.json).
+
+## Accessible reader architecture update
+
+The current CDK defines three production Lambda functions (256 MiB each), separate concurrency limits 8/2/1 and optional Secrets Manager/Google TTS. The earlier single-handler scenario above is not a measured estimate for this upgrade. Static OCR asset downloads, optional secret reads and Google speech billing must be added using observed workloads and current provider prices before a deployment cost review.

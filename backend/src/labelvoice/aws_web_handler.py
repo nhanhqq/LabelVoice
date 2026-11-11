@@ -8,7 +8,6 @@ import json
 import logging
 import os
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import boto3
 from boto3.dynamodb.conditions import Attr
@@ -24,13 +23,6 @@ LOGGER.setLevel(logging.INFO)
 _TABLE = None
 _OFF_CLIENT = None
 _OFF_CONFIG_ERROR = False
-_ASSET_ROOT = Path(__file__).with_name("web")
-_ASSETS = {
-    "GET /": ("index.html", "text/html; charset=utf-8"),
-    "GET /index.html": ("index.html", "text/html; charset=utf-8"),
-    "GET /styles.css": ("styles.css", "text/css; charset=utf-8"),
-    "GET /app.js": ("app.js", "text/javascript; charset=utf-8"),
-}
 
 
 def _table():
@@ -229,23 +221,9 @@ def handler(event, context):
     route = event.get("routeKey", "")
     request_id = getattr(context, "aws_request_id", "unknown")
 
-    if route in _ASSETS:
-        filename, content_type = _ASSETS[route]
-        try:
-            body = (_ASSET_ROOT / filename).read_text(encoding="utf-8")
-            cache = "public, max-age=300" if filename != "index.html" else "no-cache"
-            return _response(200, body, content_type, {"Cache-Control": cache})
-        except OSError:
-            return _json_response(503, {"code": "WEB_ASSET_UNAVAILABLE"})
-
-    if route == "GET /v1/health":
-        return _json_response(200, {
-            "status": "ok",
-            "version": __version__,
-            "mode": os.environ.get("APP_MODE", "aws-web"),
-        })
     if route != "GET /v1/products/{gtin}":
-        return _json_response(404, {"code": "NOT_FOUND"})
+        from labelvoice.aws_site_handler import handler as site_handler
+        return site_handler(event, context)
 
     raw_gtin = event.get("pathParameters", {}).get("gtin", "")
     try:

@@ -45,6 +45,8 @@ async page => {
   const storageErrors=[];
   privatePage.on('pageerror',error=>storageErrors.push(error.message));
   await privatePage.goto('http://127.0.0.1:8080/');
+  check(await privatePage.locator('body').evaluate(el=>el.classList.contains('reading-mode')), 'Default large text fails without storage');
+  await privatePage.locator('#reading-toggle').click();
   await privatePage.locator('#reading-toggle').click();
   check(await privatePage.locator('body').evaluate(el=>el.classList.contains('reading-mode')),'Large text fails when storage blocked');
   await privatePage.locator('#speech-speed').selectOption('0.8');

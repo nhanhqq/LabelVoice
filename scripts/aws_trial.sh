@@ -210,14 +210,14 @@ PY
       "TrialDataF25DFF30", "HandlerLogs6FD01908", "HandlerExecutionRole0221CB99",
       "HandlerExecutionRoleDefaultPolicy5D477B1D", "LookupHandler5950B7B5",
       "ApiAccessLogsE9DF007D", "HttpApi", "LambdaIntegration", "WebRootRoute",
-      "WebIndexRoute", "WebStylesRoute", "WebScriptRoute", "HealthRoute", "ProductRoute",
+      "WebAssetProxyRoute", "WebIndexRoute", "WebStylesRoute", "WebScriptRoute", "HealthRoute", "ProductRoute",
       "HttpApiInvokePermission", "DefaultStage", "CDKMetadata"
     ];
-    length == 17
+    length == 18
     and all(.[]; .Action == "Add" and (.LogicalResourceId as $id | expected | index($id) != null))
-    and (map(.LogicalResourceId) | unique | length == 17)
+    and (map(.LogicalResourceId) | unique | length == 18)
   ' <<< "$changes" >/dev/null; then
-    echo "Change set did not match the reviewed 17-resource website trial allowlist; it will not be executed." >&2
+    echo "Change set did not match the reviewed 18-resource website trial allowlist; it will not be executed." >&2
     jq -r '.[] | "\(.Action) \(.ResourceType) \(.LogicalResourceId)"' <<< "$changes" >&2
     exit 2
   fi

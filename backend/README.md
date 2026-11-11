@@ -71,6 +71,11 @@ and [license guide](https://openfoodfacts.github.io/documentation/docs/Product-O
 
 ## Optional Google Cloud Text-to-Speech
 
+The production AWS entry point now uses a separate speech Lambda with an optional
+Secrets Manager API key, while local usage below keeps ADC. See
+[accessible upgrade](../docs/ACCESSIBLE_UPGRADE.md) for the production route map,
+configuration, quotas and verification. Photos remain processed in the browser.
+
 The web player requests Vietnamese MP3 audio from the local `/v1/speech` route.
 Google Cloud Text-to-Speech is disabled by default; when disabled, the website
 falls back to a Vietnamese voice available in the browser. Google Cloud requires

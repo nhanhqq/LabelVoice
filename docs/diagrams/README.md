@@ -2,9 +2,9 @@
 
 ## Current one-page icon architecture
 
-`LabelVoice_Combined_Flows.drawio` is now an **icon-first, English-only, single-page architecture** with 33 embedded icons and 31 connections. It uses the official July 2026 AWS icon package. It shows browser processing, production resources, logical DynamoDB items, IAM/CloudWatch and the CDK/trial deployment plane. Region backgrounds are not filled.
+`LabelVoice_Combined_Flows.drawio` is now an **icon-first, English-only, single-page architecture** with 37 embedded icons and 40 connections. It uses the official July 2026 AWS icon package. It shows browser processing, production resources, logical DynamoDB items, IAM/CloudWatch and the CDK/trial deployment plane. Region backgrounds are not filled.
 
-See `AWS_SERVICE_INVENTORY.md` for the complete list of 7 unique AWS services and the distinction between runtime, trial and deployment. AWS CDK is tooling, not an eighth service. The previous text-heavy architecture is backed up in Downloads as `LabelVoice_Architecture_Detailed_Text.drawio`; the earlier two-page version remains `LabelVoice_Combined_Flows_2pages.drawio`. The PNG is a white-page preview; the editable drawio/SVG does not fill region backgrounds.
+See `AWS_SERVICE_INVENTORY.md` for the complete list of 7 core AWS services plus optional Secrets Manager and the distinction between runtime, trial and deployment. AWS CDK is tooling, not an additional service. The previous text-heavy architecture is backed up in Downloads as `LabelVoice_Architecture_Detailed_Text.drawio`; the earlier two-page version remains `LabelVoice_Combined_Flows_2pages.drawio`. The PNG is a white-page preview; the editable drawio/SVG does not fill region backgrounds.
 
 Nguồn mẫu: `Flow1.drawio`, `Flow2.drawio` trong Downloads. Bản gốc giữ nguyên. Bản đã chỉnh được đặt cả trong thư mục này và Downloads với hậu tố LabelVoice.
 

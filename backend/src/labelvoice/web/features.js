@@ -143,7 +143,7 @@
     if (!cropRegion || cropRegion.w<0.03 || cropRegion.h<0.03) { cropRegion=null;cropBox.hidden=true; return; }
     photoMode.value = "text";
     resetCrop.hidden = false;
-    ocrStatus.textContent = "Đã chọn vùng chữ. Bấm Đọc lại ảnh để nhận dạng riêng phần này.";
+    recognize(imageInput.files?.[0], true);
   });
   cropFrame.addEventListener("pointercancel", stopSelectingCrop);
   resetCrop.addEventListener("click", () => { cropRegion=null;cropBox.hidden=true;resetCrop.hidden=true;stopSelectingCrop(); });
@@ -153,6 +153,11 @@
     document.querySelector("#lookup-form").requestSubmit();
   });
   rereadPhoto.addEventListener("click", () => recognize(imageInput.files?.[0], true));
+  const readPhotoText = document.querySelector("#read-photo-text");
+  readPhotoText.addEventListener("click", () => {
+    photoMode.value = "text";
+    recognize(imageInput.files?.[0], true);
+  });
 
   async function decodePhotoBarcode(image) {
     if (!window.ZXing) return "";
@@ -836,7 +841,7 @@
     if (!file) return;
     const job = ++imageJob;
     let decoded = false;
-    rereadPhoto.disabled=true;cropButton.disabled=true;
+    rereadPhoto.disabled=true;cropButton.disabled=true;readPhotoText.disabled=true;
     draftRegion.hidden=true;draftRegion.open=false;draftText.textContent="";
     if (!preserveCrop) { cropRegion=null;cropBox.hidden=true;resetCrop.hidden=true; }
     stopSelectingCrop();
@@ -874,6 +879,7 @@
     clearOcr.disabled = false;
     clearOcr.textContent = "Hủy đọc ảnh";
     rereadPhoto.disabled = true;
+    readPhotoText.disabled = true;
     cropButton.disabled = true;
     updateApply();
     ocrStatus.textContent = "Ảnh vẫn ở trên thiết bị này. Đang chuẩn bị bộ đọc tiếng Việt…";
@@ -889,9 +895,10 @@
         if (job !== imageJob) return;
         photoBarcode = code;
         if (photoBarcode) {
-          photoBarcodeMessage.textContent = `Đã đọc được mã ${photoBarcode}. Bấm Tra cứu để xem thông tin sản phẩm.`;
+          photoBarcodeMessage.textContent = `Đã đọc được mã ${photoBarcode}. Đang tra cứu sản phẩm.`;
           photoBarcodeResult.hidden = false;
-          ocrStatus.textContent = `Đã tìm thấy mã ${photoBarcode}. Bấm Tra cứu sản phẩm này. Nếu muốn đọc phần chữ, chọn “Đọc phần chữ trên nhãn” rồi bấm Đọc lại ảnh.`;
+          ocrStatus.textContent = "Đã tìm thấy mã vạch. Đang mở thông tin sản phẩm. Bạn vẫn có thể bấm Đọc chữ trong ảnh này.";
+          document.querySelector("#lookup-photo-barcode").click();
           return;
         }
       }
@@ -931,11 +938,11 @@
       ocrConfirm.checked = false;
       updateApply();
       ocrStatus.textContent = ocrText.value
-        ? "Đã nhận dạng trên thiết bị. Hãy sửa và đối chiếu từng chữ với ảnh trước khi thêm."
+        ? "Đã nhận được chữ. Bấm Nghe chữ trên nhãn. Nếu có chữ sai, bạn có thể sửa trong ô."
         : draftRegion.hidden
           ? "Bộ đọc chưa nhận được đoạn chữ có thể dùng. Bạn có thể chọn riêng vùng chữ rồi đọc lại, chọn ảnh khác hoặc nhập nội dung vào ô bên dưới."
           : "Bộ đọc còn chưa chắc một số chữ, đã thử hai cách nhận dạng. Bạn có thể xem bản chép tạm bên dưới để sửa, hoặc chọn riêng vùng chữ rồi đọc lại.";
-      if (ocrText.value) ocrText.focus();
+      if (ocrText.value) listenLabelText.focus();
     } catch {
       if (job !== imageJob) return;
       ocrStatus.textContent = "Không thể khởi chạy OCR cục bộ. Hãy tải lại trang hoặc nhập nội dung từ nhãn bằng tay.";
@@ -948,6 +955,7 @@
       clearOcr.disabled = false;
       clearOcr.textContent = "Đóng và xóa ảnh";
       rereadPhoto.disabled = !decoded;
+      readPhotoText.disabled = !decoded;
       cropButton.disabled = !decoded;
       updateApply();
     }
@@ -960,7 +968,7 @@
     ocrWorker = null;
     draftRegion.hidden=true;draftRegion.open=false;draftText.textContent="";
     cropRegion=null;cropBox.hidden=true;resetCrop.hidden=true;stopSelectingCrop();
-    rereadPhoto.disabled=true;cropButton.disabled=true;
+    rereadPhoto.disabled=true;cropButton.disabled=true;readPhotoText.disabled=true;
     if (oldWorker) await oldWorker.terminate().catch(()=>{});
     imageButton.disabled=false;manualTextButton.disabled=false;
     clearOcr.disabled=false;clearOcr.textContent="Đóng và xóa ảnh";
@@ -1019,7 +1027,7 @@
     draftRegion.hidden=true;draftRegion.open=false;draftText.textContent="";
     photoBarcode="";photoBarcodeResult.hidden=true;
     cropRegion=null;cropBox.hidden=true;resetCrop.hidden=true;stopSelectingCrop();
-    rereadPhoto.disabled=true;cropButton.disabled=true;
+    rereadPhoto.disabled=true;cropButton.disabled=true;readPhotoText.disabled=true;
     if (imageUrl) URL.revokeObjectURL(imageUrl);
     imageUrl = null;
     imageInput.value = "";
@@ -1031,7 +1039,7 @@
     manualTextButton.setAttribute("aria-expanded", "true");
     ocrConfirm.checked = false;
     updateApply();
-    ocrStatus.textContent = "Nhập hoặc dán nội dung từ nhãn, rồi đối chiếu trực tiếp với bao bì trước khi thêm.";
+    ocrStatus.textContent = "Nhập hoặc dán chữ trên nhãn, rồi bấm Nghe chữ trên nhãn.";
     ocrText.focus();
   });
   imageInput.addEventListener("change", () => recognize(imageInput.files?.[0]));
@@ -1188,7 +1196,7 @@
     readingButton.textContent = active ? "Tắt chữ lớn" : "Bật chữ lớn";
     document.body.classList.toggle("reading-mode", active);
   }
-  try { setReadingMode(localStorage.getItem("labelvoice.large-text") === "true"); } catch { setReadingMode(false); }
+  try { setReadingMode(localStorage.getItem("labelvoice.large-text") !== "false"); } catch { setReadingMode(true); }
   readingButton.addEventListener("click", () => {
     const active = readingButton.getAttribute("aria-pressed") !== "true";
     setReadingMode(active);

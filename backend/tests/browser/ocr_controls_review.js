@@ -20,8 +20,10 @@ async page => {
  check((await page.locator('#ocr-text').inputValue()).includes('Sữa bò'),'Draft cannot be edited');
  check(await page.locator('#listen-label-text').isEnabled(),'Draft cannot be listened to intentionally');
  check(await page.locator('#apply-ocr').isDisabled(),'Draft bypasses review confirmation');
+ await page.locator('.photo-options > summary').click();
  await page.locator('#select-photo-region').click();await page.locator('#label-preview').scrollIntoViewIfNeeded();const box=await page.locator('#label-preview').boundingBox();
  await page.mouse.move(box.x+box.width*.2,box.y+box.height*.2);await page.mouse.down();await page.mouse.move(box.x+box.width*.7,box.y+box.height*.7,{steps:4});await page.mouse.up();
+ await idle();
  check(await page.locator('#reset-photo-region').isVisible(),'Crop not selected');
  await page.evaluate(()=>ocrReview.confidence=90);await page.locator('#reread-label-photo').click();await idle();
  check(await page.evaluate(()=>ocrReview.sizes.at(-1)[0]<ocrReview.sizes[0][0]),'OCR ignored selected region');
@@ -37,11 +39,11 @@ async page => {
  check(await page.locator('#reread-label-photo').isDisabled(),'Invalid file can be reread');
  await page.locator('#label-image').setInputFiles({name:'large.png',mimeType:'image/png',buffer:Buffer.alloc(12*1024*1024+1)});
  check((await page.locator('#ocr-status').textContent()).includes('12 MB'),'Oversized file not explained');
- await page.locator('#enter-manual-text').click();await page.locator('#ocr-text').fill('Nội dung nhãn được nhập tay.');await page.locator('#ocr-confirm').check();
+ await page.locator('#enter-manual-text').click();await page.locator('#ocr-text').fill('Nội dung nhãn được nhập tay.');await page.locator('#ocr-advanced').evaluate(el=>el.open=true);await page.locator('#ocr-confirm').check();
  await page.locator('#apply-ocr').click();check(await page.locator('#gtin-input').evaluate(el=>el===document.activeElement),'Missing barcode has no focus guidance');
  await page.locator('#gtin-input').fill('8934673576390');
  for(const key of ['ingredients_text','allergens','may_contain_allergens','nutrition','name']){
-  await page.locator('#ocr-field').selectOption(key);await page.locator('#ocr-text').fill('Nội dung riêng '+key);await page.locator('#ocr-confirm').check();await page.locator('#apply-ocr').click();
+  await page.locator('#ocr-field').selectOption(key);await page.locator('#ocr-text').fill('Nội dung riêng '+key);await page.locator('#ocr-advanced').evaluate(el=>el.open=true);await page.locator('#ocr-confirm').check();await page.locator('#apply-ocr').click();
   check((await page.locator('#product-card').textContent()).includes('Nội dung riêng '+key),'Manual field not applied: '+key);
  }
  return {passed:['uncertain draft view/use','review gate','crop/reread/reset','cancel running recognition','invalid/oversize file','manual fallback without barcode','all manual field types']};

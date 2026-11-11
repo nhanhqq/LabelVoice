@@ -20,8 +20,9 @@ async page => {
   await page.locator('#photo-barcode-result').waitFor({state:'visible'});
   check((await page.locator('#photo-barcode-message').textContent()).includes('8935005801135'),'Wrong EAN13');
   check(await page.locator('#ocr-text').inputValue()==='','Barcode produced text noise');
-  await page.locator('#lookup-photo-barcode').click();
+  await page.waitForFunction(()=>document.querySelector('#gtin-input').value==='8935005801135');
   check(await page.locator('#gtin-input').inputValue()==='8935005801135','Lookup did not use decoded code');
+  await page.locator('.photo-options > summary').click();
   await page.locator('#photo-reading-mode').selectOption('text');
   await page.evaluate(()=>{window.Tesseract.createWorker=async()=>({setParameters:async()=>{},recognize:async()=>({data:{confidence:12,text:'fake unreadable noise'}}),terminate:async()=>{}});});
   await page.locator('#reread-label-photo').click();

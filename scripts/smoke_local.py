@@ -67,6 +67,7 @@ def run() -> None:
     checks: list[dict] = []
     failure: Exception | None = None
     stdout = stderr = ""
+    windows_terminated = False
 
     try:
         deadline = time.monotonic() + 5
@@ -91,7 +92,8 @@ def run() -> None:
         if web_headers.get("X-Content-Type-Options") != "nosniff" or "default-src 'self'" not in web_headers.get("Content-Security-Policy", ""):
             raise AssertionError("website security headers are missing")
         checks.append({"check": "website_home", "status": web_status})
-        for asset in ("/styles.css", "/app.js"):
+        for asset in ("/styles.css", "/app.js", "/features.js", "/speech.js",
+                      "/vendor/zxing/zxing.min.js", "/vendor/tesseract/worker.min.js"):
             asset_status, asset_body, _ = request_text(base + asset)
             if asset_status != 200 or not asset_body:
                 raise AssertionError(f"website asset failed to load: {asset}")
@@ -116,15 +118,20 @@ def run() -> None:
         failure = error
     finally:
         if process.poll() is None:
-            process.send_signal(signal.SIGINT)
+            if os.name == "nt":
+                # SIGINT is not supported by Popen.send_signal on Windows.
+                process.terminate()
+                windows_terminated = True
+            else:
+                process.send_signal(signal.SIGINT)
         try:
             stdout, stderr = process.communicate(timeout=3)
         except subprocess.TimeoutExpired:
             process.kill()
             stdout, stderr = process.communicate(timeout=3)
-            failure = failure or RuntimeError("service failed to stop after SIGINT")
+            failure = failure or RuntimeError("service failed to stop")
 
-    if process.returncode != 0:
+    if process.returncode != 0 and not (windows_terminated and process.returncode == 1):
         failure = failure or RuntimeError(f"service shutdown returned {process.returncode}: {stderr.strip()}")
     if failure:
         raise failure

@@ -25,7 +25,7 @@ class SpeechUpstreamUnavailable(Exception):
     pass
 
 
-def synthesize_vietnamese(text: str) -> bytes:
+def synthesize_vietnamese(text: str, *, api_key: str | None = None, timeout: int = 20) -> bytes:
     if os.environ.get("LABELVOICE_GOOGLE_TTS_ENABLED", "false").strip().lower() != "true":
         raise SpeechNotConfigured
     if not isinstance(text, str) or not text.strip():
@@ -33,15 +33,15 @@ def synthesize_vietnamese(text: str) -> bytes:
     if len(text.encode("utf-8")) > MAX_TEXT_BYTES:
         raise ValueError("Speech text is too long")
 
+    credentials = None
     try:
-        import google.auth
-        from google.auth.transport.requests import Request as AuthRequest
-
-        credentials, _project_id = google.auth.default(scopes=[TTS_SCOPE])
-        if not credentials.valid:
-            credentials.refresh(AuthRequest())
-        if not credentials.token:
-            raise SpeechNotConfigured
+        if api_key:
+            # AWS supplies a server-only key from Secrets Manager. Local usage
+            # continues to use Application Default Credentials.
+            if not isinstance(api_key, str) or not api_key.strip():
+                raise SpeechNotConfigured
+        else:
+            credentials = _default_credentials()
     except SpeechNotConfigured:
         raise
     except Exception as error:
@@ -52,17 +52,17 @@ def synthesize_vietnamese(text: str) -> bytes:
         "voice": {"languageCode": "vi-VN", "name": "vi-VN-Neural2-A"},
         "audioConfig": {"audioEncoding": "MP3", "speakingRate": 1.0},
     }, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    headers = {
-        "Authorization": f"Bearer {credentials.token}",
-        "Content-Type": "application/json; charset=utf-8",
-        "Accept": "application/json",
-    }
-    quota_project = getattr(credentials, "quota_project_id", None)
-    if quota_project:
-        headers["x-goog-user-project"] = quota_project
+    headers = {"Content-Type": "application/json; charset=utf-8", "Accept": "application/json"}
+    if api_key:
+        headers["x-goog-api-key"] = api_key.strip()
+    else:
+        headers["Authorization"] = f"Bearer {credentials.token}"
+        quota_project = getattr(credentials, "quota_project_id", None)
+        if quota_project:
+            headers["x-goog-user-project"] = quota_project
     request = Request(TTS_ENDPOINT, data=payload, headers=headers, method="POST")
     try:
-        with urlopen(request, timeout=20) as response:
+        with urlopen(request, timeout=timeout) as response:
             body = response.read(MAX_AUDIO_BYTES + 1)
     except HTTPError as error:
         if error.code == 429:
@@ -81,3 +81,20 @@ def synthesize_vietnamese(text: str) -> bytes:
     if not audio or len(audio) > MAX_AUDIO_BYTES:
         raise SpeechUpstreamUnavailable
     return audio
+
+
+def _default_credentials():
+    try:
+        import google.auth
+        from google.auth.transport.requests import Request as AuthRequest
+
+        credentials, _project_id = google.auth.default(scopes=[TTS_SCOPE])
+        if not credentials.valid:
+            credentials.refresh(AuthRequest())
+        if not credentials.token:
+            raise SpeechNotConfigured
+        return credentials
+    except SpeechNotConfigured:
+        raise
+    except Exception as error:
+        raise SpeechNotConfigured from error

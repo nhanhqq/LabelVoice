@@ -428,7 +428,7 @@
     window.LabelVoiceSpeech?.stop();
     const controller = new AbortController();
     requestController = controller;
-    const timeout = window.setTimeout(() => controller.abort(), 6000);
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
     currentGtin = gtin;
     window.LabelVoiceState = { product: null, gtin, localOnly: false, speechText: "" };
     const shouldRevealResult = resultSection.hidden;
@@ -445,19 +445,36 @@
     submitButton.setAttribute("aria-busy", "true");
     submitLabel.textContent = "Đang tra cứu…";
     try {
-      const response = await fetch(`/v1/products/${encodeURIComponent(gtin)}`, {
+      let response;
+      let body;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        response = await fetch(`/v1/products/${encodeURIComponent(gtin)}`, {
         method: "GET",
         headers: { Accept: "application/json" },
         cache: "no-store",
         signal: controller.signal,
-      });
-      const body = await response.json();
+        });
+        body = await response.json();
+        if (response.status !== 202 || attempt === 2) break;
+        if (requestController !== controller || controller.signal.aborted) return;
+        resultStatus.textContent = "Đang tìm sản phẩm. Bạn không cần bấm lại.";
+        const seconds = Number(response.headers.get("Retry-After")) || 2;
+        await new Promise((resolve, reject) => {
+          const abort = () => { window.clearTimeout(timer); reject(new DOMException("Aborted", "AbortError")); };
+          const timer = window.setTimeout(() => {
+            controller.signal.removeEventListener("abort", abort);
+            resolve();
+          }, Math.max(1, Math.min(2, seconds)) * 1000);
+          controller.signal.addEventListener("abort", abort, { once: true });
+          if (controller.signal.aborted) abort();
+        });
+      }
       if (requestController !== controller || controller.signal.aborted) return;
       if (response.status === 202) {
         resultStatus.textContent = "Đang có lượt tra cứu mã này. Hãy đợi một chút rồi thử lại.";
       } else if (response.ok && body?.fields && typeof body.fields === "object") {
         renderProduct(body, gtin);
-        resultStatus.textContent = "Đã tải bản ghi. Hãy xem nguồn và trạng thái của từng trường thông tin.";
+        resultStatus.textContent = "Đã tìm thấy sản phẩm. Bấm Nghe tóm tắt hoặc Nghe thành phần.";
       } else if (response.status === 404) {
         resultStatus.textContent = body.code === "LOCAL_DEMO_NOT_FOUND"
           ? "Chưa có bản ghi trong catalogue đang chạy. Điều này không có nghĩa sản phẩm không tồn tại."

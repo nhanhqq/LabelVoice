@@ -2,6 +2,17 @@
 
 Ngày bắt đầu: 11/11/2026. Kiểm tra theo thao tác người lớn tuổi, cả thành công và đường hồi phục. Không coi điểm OCR là điểm chất lượng ảnh. Không dùng âm thanh mô phỏng để kết luận chất lượng giọng thật.
 
+## Cập nhật sau khi tách Lambda và đơn giản hóa thao tác
+
+- 72 kiểm thử backend đạt, bao gồm truyền đủ tài nguyên OCR qua định dạng API Gateway, dữ liệu nhị phân/gzip, giới hạn payload, cách ly handler và hạn mức giọng đọc.
+- 3 bài kiểm tra template CDK đạt: 3 Lambda production, route đến đúng hàm, quyền riêng, giới hạn quyền ghi quota speech, cấu hình secret và 1 Lambda trial độc lập.
+- CDK synth `--all --strict --quiet` đạt với cấu hình kiểm thử không triển khai tài nguyên; production có 3 Lambda, trial có 1 Lambda và đúng 18 tài nguyên trong allowlist.
+- 12 luồng trình duyệt cũ được chạy lại thành công. Bài `simple_journey_review.js` mới đạt: chữ lớn/chậm mặc định, 320/390/768/1024/1440 px, vùng bấm chính tối thiểu 48 px, tự thử lại 202, nghe không cần xác nhận, thu gọn công cụ nâng cao và reduced motion.
+- Smoke test local đạt cả việc dừng tiến trình riêng trên Windows; 9 kiểm thử công cụ ước tính chi phí đạt. Đã sửa script smoke dùng SIGINT không hỗ trợ trên Windows và header Allow của endpoint chỉ đọc.
+- Sơ đồ Draw.io/SVG/PNG cập nhật cùng kiến trúc, 37 icon và 40 kết nối, 7 dịch vụ AWS cốt lõi + Secrets Manager tùy chọn.
+
+Chưa triển khai AWS và chưa gọi Google có tính phí trong đợt nâng cấp này. Giới hạn kiểm thử camera/loa vật lý và người cao tuổi thực tế bên dưới vẫn áp dụng. Kết quả đạt không phải cam kết phần mềm không thể còn lỗi.
+
 | Nhóm | Bằng chứng kiểm tra | Phạm vi/kết quả |
 |---|---|---|
 | Tra cứu/nhập mã/demo | full_features, async_recovery, state_export | Thành công, mã sai, 202/404/429/503/500, mất mạng, timeout, yêu cầu cũ, thử lại/chọn ảnh, demo: đạt |

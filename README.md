@@ -18,9 +18,15 @@ is explicitly configured. See [web scope](WEB_SCOPE.md) and the
 [SVG version](docs/diagrams/LabelVoice_Combined_Flows.svg) ·
 [AWS service inventory](docs/diagrams/AWS_SERVICE_INVENTORY.md)
 
-The diagram shows the browser, local-development and CDK production paths. It lists
-seven AWS services across runtime and deployment; AWS CDK is shown separately as
-tooling. Resources shown are defined in code, not an assertion of live deployment.
+The diagram shows the browser, local-development and CDK production paths: three
+production Lambda functions and one independent trial function. It lists seven core
+AWS services plus optional Secrets Manager for Google voice credentials; AWS CDK
+is tooling. Resources shown are code-defined, not an assertion of live deployment.
+
+The reader starts with large text and slow speech. Scan a barcode or photograph a
+label; photo barcodes are looked up automatically. Listening to photo text needs
+no barcode or confirmation checkbox. Source merging, comparisons and saved history
+remain optional. See the [upgrade and verification notes](docs/ACCESSIBLE_UPGRADE.md).
 
 ## Run locally
 
@@ -116,13 +122,23 @@ product catalogue.
 
 `LabelVoiceProduction` is a separate CDK stack for a later target account. It is
 not included in the temporary trial and is never deployed by `scripts/aws_trial.sh`.
-It uses API Gateway HTTP API, an ARM Lambda with reserved concurrency 2, and one
+It uses API Gateway HTTP API, three independent ARM Lambda functions, and one
 encrypted on-demand DynamoDB cache with TTL, deletion protection, and stack
-termination protection. Read-only HTTP traffic is throttled at 2 requests/second
-with a burst of 5; product lookups default to 100/day, and uncached Open Food Facts
+termination protection. HTTP traffic is throttled at 10 requests/second
+with a burst of 20 to accommodate parallel OCR asset downloads. Site, product and
+speech functions have reserved concurrency 8, 2 and 1 respectively. Product lookups default to 100/day, and uncached Open Food Facts
 reads are capped at 10/minute and 25/day. These are abuse and usage controls, not a
 hard AWS billing ceiling. No custom domain, login, image hosting, or user data is
 included.
+
+Optional production Google voice uses `LabelVoiceSpeechHandler` and a server-only
+API key in an existing Secrets Manager secret. Set
+`LABELVOICE_GOOGLE_TTS_SECRET_ARN` before CDK synth/deploy to enable it. The secret
+must contain the raw API key, restricted to Cloud Text-to-Speech; use the default
+Secrets Manager encryption key. Without an ARN, cloud speech is disabled and the
+reader falls back to an available Vietnamese device voice. Speech requests are
+capped at 5/minute and 100/day, each at most 4,500 UTF-8 bytes. This does not make
+Google voice free. Local Google speech continues to use ADC as described above.
 
 Production synthesis/deployment deliberately fails closed unless the operator has
 provided a real project contact, selected the official production OFF endpoint,

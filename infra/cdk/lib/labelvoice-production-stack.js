@@ -47,7 +47,7 @@ class LabelVoiceProductionStack extends cdk.Stack {
 
     const handlerRole = new iam.Role(this, 'ProductionHandlerRole', {
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-      description: 'LabelVoice production read-only website handler.',
+      description: 'LabelVoice product lookup, cache and quota handler.',
     });
     handlerRole.addToPolicy(new iam.PolicyStatement({
       actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
@@ -62,7 +62,7 @@ class LabelVoiceProductionStack extends cdk.Stack {
       functionName,
       runtime: lambda.Runtime.PYTHON_3_14,
       architecture: lambda.Architecture.ARM_64,
-      handler: 'labelvoice.aws_web_handler.handler',
+      handler: 'labelvoice.aws_product_handler.handler',
       code: lambda.Code.fromAsset(path.join(__dirname, '../../../backend/src'), {
         exclude: ['**/__pycache__/**', '**/*.pyc'],
       }),
@@ -88,6 +88,56 @@ class LabelVoiceProductionStack extends cdk.Stack {
 
     table.grant(handlerRole, 'dynamodb:GetItem', 'dynamodb:UpdateItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem');
 
+    // Independent functions keep static downloads and speech failures away from lookups.
+    const makeHandler = (id, name, entry, timeout, concurrency, environment) => {
+      const logGroup = new logs.LogGroup(this, `${id}Logs`, {
+        logGroupName: `/aws/lambda/${name}`,
+        retention: logs.RetentionDays.TWO_WEEKS,
+        removalPolicy: cdk.RemovalPolicy.RETAIN,
+      });
+      const role = new iam.Role(this, `${id}Role`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+      });
+      role.addToPolicy(new iam.PolicyStatement({
+        actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
+        resources: [`${logGroup.logGroupArn}:*`],
+      }));
+      cdk.Validations.of(role).acknowledge({
+        id: `AwsSolutions-IAM5[Resource::<${this.getLogicalId(logGroup.node.defaultChild)}.Arn>:*]`,
+        reason: 'Dynamic log stream writes are scoped to this function log group only.',
+      });
+      return new lambda.Function(this, id, {
+        functionName: name, runtime: lambda.Runtime.PYTHON_3_14,
+        architecture: lambda.Architecture.ARM_64,
+        handler: entry, code: lambda.Code.fromAsset(path.join(__dirname, '../../../backend/src'), {
+          exclude: ['**/__pycache__/**', '**/*.pyc'],
+        }),
+        memorySize: 256, timeout: cdk.Duration.seconds(timeout),
+        reservedConcurrentExecutions: concurrency, logGroup, role, environment,
+      });
+    };
+    const site = makeHandler('SiteHandler', 'LabelVoiceSiteHandler',
+      'labelvoice.aws_site_handler.handler', 5, 8, { APP_MODE: 'aws-production' });
+    const speechSecretArn = (process.env.LABELVOICE_GOOGLE_TTS_SECRET_ARN || '').trim();
+    if (speechSecretArn && !/^arn:aws:secretsmanager:[a-z0-9-]+:\d{12}:secret:[A-Za-z0-9/_+=.@-]+$/.test(speechSecretArn)) {
+      throw new Error('LABELVOICE_GOOGLE_TTS_SECRET_ARN must be a complete Secrets Manager ARN.');
+    }
+    const speech = makeHandler('SpeechHandler', 'LabelVoiceSpeechHandler',
+      'labelvoice.aws_speech_handler.handler', 10, 1, {
+        DATA_TABLE: table.tableName,
+        LABELVOICE_GOOGLE_TTS_ENABLED: speechSecretArn ? 'true' : 'false',
+        GOOGLE_TTS_SECRET_ARN: speechSecretArn,
+      });
+    speech.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:UpdateItem'], resources: [table.tableArn],
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['quota#speech#*'] } },
+    }));
+    if (speechSecretArn) {
+      speech.addToRolePolicy(new iam.PolicyStatement({
+        actions: ['secretsmanager:GetSecretValue'], resources: [speechSecretArn],
+      }));
+    }
+
     const apiLogs = new logs.LogGroup(this, 'ProductionApiLogs', {
       logGroupName: '/aws/apigateway/LabelVoiceProduction',
       retention: logs.RetentionDays.TWO_WEEKS,
@@ -107,38 +157,34 @@ class LabelVoiceProductionStack extends cdk.Stack {
       timeoutInMillis: 5000,
     });
 
-    const routes = [
-      { id: 'ProductionRootRoute', key: 'GET /' },
-      { id: 'ProductionIndexRoute', key: 'GET /index.html' },
-      { id: 'ProductionStylesRoute', key: 'GET /styles.css' },
-      { id: 'ProductionScriptRoute', key: 'GET /app.js' },
-      { id: 'ProductionHealthRoute', key: 'GET /v1/health' },
-      { id: 'ProductionProductRoute', key: 'GET /v1/products/{gtin}' },
+    const targets = [
+      { id: 'Product', fn: handler, integration, routes: ['GET /v1/products/{gtin}'] },
+      { id: 'Site', fn: site, routes: ['GET /', 'GET /{proxy+}', 'GET /v1/health'] },
+      { id: 'Speech', fn: speech, routes: ['POST /v1/speech'] },
     ];
-    for (const route of routes) {
-      const apiRoute = new apigatewayv2.CfnRoute(this, route.id, {
-        apiId: api.ref,
-        routeKey: route.key,
-        authorizationType: 'NONE',
-        target: cdk.Fn.join('', ['integrations/', integration.ref]),
+    for (const target of targets) {
+      const targetIntegration = target.integration || new apigatewayv2.CfnIntegration(this, `${target.id}Integration`, {
+        apiId: api.ref, integrationType: 'AWS_PROXY', integrationMethod: 'POST',
+        integrationUri: target.fn.functionArn, payloadFormatVersion: '2.0',
+        timeoutInMillis: target.id === 'Speech' ? 10000 : 5000,
       });
-      cdk.Validations.of(apiRoute).acknowledge({
-        id: 'AwsSolutions-APIG4',
-        reason: 'Anonymous access is intentional for a public read-only lookup site. No user accounts or writes exist; HTTP API throttling, Lambda reserved concurrency, persistent daily request quotas, and strict upstream caps bound the pilot.',
+      target.routes.forEach((key, index) => {
+        const apiRoute = new apigatewayv2.CfnRoute(this, `${target.id}Route${index}`, {
+          apiId: api.ref, routeKey: key, authorizationType: 'NONE',
+          target: cdk.Fn.join('', ['integrations/', targetIntegration.ref]),
+        });
+        cdk.Validations.of(apiRoute).acknowledge({
+          id: 'AwsSolutions-APIG4',
+          reason: 'Public label reader; no account required. Strict handler route allowlists, HTTP throttling, separate concurrency and persistent lookup/speech quotas bound anonymous requests.',
+        });
+      });
+      new lambda.CfnPermission(this, `${target.id}ApiInvokePermission`, {
+        action: 'lambda:InvokeFunction', functionName: target.fn.functionArn,
+        principal: 'apigateway.amazonaws.com', sourceAccount: cdk.Aws.ACCOUNT_ID,
+        sourceArn: cdk.Arn.format({ service: 'execute-api', resource: api.ref,
+          resourceName: '*/*/*' }, this),
       });
     }
-
-    new lambda.CfnPermission(this, 'ProductionApiInvokePermission', {
-      action: 'lambda:InvokeFunction',
-      functionName: handler.functionArn,
-      principal: 'apigateway.amazonaws.com',
-      sourceAccount: cdk.Aws.ACCOUNT_ID,
-      sourceArn: cdk.Arn.format({
-        service: 'execute-api',
-        resource: api.ref,
-        resourceName: '*/*/*',
-      }, this),
-    });
 
     new apigatewayv2.CfnStage(this, 'ProductionDefaultStage', {
       apiId: api.ref,
@@ -154,8 +200,8 @@ class LabelVoiceProductionStack extends cdk.Stack {
         }),
       },
       defaultRouteSettings: {
-        throttlingBurstLimit: 5,
-        throttlingRateLimit: 2,
+        throttlingBurstLimit: 20,
+        throttlingRateLimit: 10,
       },
     });
 

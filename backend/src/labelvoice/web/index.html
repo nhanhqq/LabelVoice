@@ -7,12 +7,12 @@
     <meta name="description" content="Tra cứu và đọc nhãn thực phẩm. Xem rõ nguồn, so sánh dữ liệu, nghe nội dung và xử lý ảnh ngay trên thiết bị.">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Crect width=%2240%22 height=%2240%22 rx=%2212%22 fill=%22%23126448%22/%3E%3Cpath d=%22M9 9v22M14 9v22M20 9v22M26 9v22M31 9v22%22 stroke=%22white%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2231%22 cy=%2231%22 r=%223.5%22 fill=%22%23f2b84b%22/%3E%3C/svg%3E">
     <title>LabelVoice — Đọc nhãn, hiểu rõ từng nguồn</title>
-    <link rel="stylesheet" href="/styles.css?v=20261111-full-audit-v7">
+    <link rel="stylesheet" href="/styles.css?v=20261111-simple-v8">
     <script src="/vendor/tesseract/tesseract.min.js" defer></script>
     <script src="/vendor/zxing/zxing.min.js" defer></script>
-    <script src="/speech.js?v=20261111-full-audit-v7" defer></script>
-    <script src="/app.js?v=20261111-full-audit-v7" defer></script>
-    <script src="/features.js?v=20261111-full-audit-v7" defer></script>
+    <script src="/speech.js?v=20261111-simple-v8" defer></script>
+    <script src="/app.js?v=20261111-simple-v8" defer></script>
+    <script src="/features.js?v=20261111-simple-v8" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Bỏ qua phần đầu trang</a>
@@ -36,8 +36,8 @@
         <button id="reading-toggle" class="button button-secondary" type="button" aria-pressed="false">Bật chữ lớn</button>
         <label for="speech-speed">Tốc độ nghe</label>
         <select id="speech-speed" name="speech-speed">
-          <option value="0.8">Chậm</option>
-          <option value="1" selected>Vừa</option>
+          <option value="0.8" selected>Chậm, dễ nghe</option>
+          <option value="1">Vừa</option>
           <option value="1.15">Nhanh</option>
         </select>
       </div>
@@ -52,7 +52,7 @@
         <div class="hero-copy">
           <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> TRA CỨU THỰC PHẨM</p>
           <h1 id="page-title">Nhãn khó đọc?<br><span>Nghe thành phần sản phẩm.</span></h1>
-          <p class="intro">Quét mã vạch hoặc chụp phần chữ trên bao bì. Chọn mục bạn muốn nghe.</p>
+          <p class="intro">Quét mã hoặc chụp ảnh nhãn. Sau đó bấm Nghe để nghe thông tin.</p>
           <div class="hero-signals" aria-label="Nguyên tắc dữ liệu">
             <span><i aria-hidden="true"></i>Nguồn luôn được ghi rõ</span>
             <span><i aria-hidden="true"></i>Thiếu dữ liệu được nói rõ</span>
@@ -62,13 +62,26 @@
         <section class="lookup-panel" aria-labelledby="lookup-title">
           <div class="lookup-topline">
             <div>
-              <p class="eyebrow">BẮT ĐẦU TỪ MÃ VẠCH</p>
-              <h2 id="lookup-title">Tìm sản phẩm</h2>
+              <p class="eyebrow">CHỌN CÁCH THUẬN TIỆN</p>
+              <h2 id="lookup-title">Bạn muốn đọc gì?</h2>
             </div>
             <span class="connection" id="connection-state" role="status" aria-live="polite">
               <span class="connection-dot" aria-hidden="true"></span>
               <span>Đang kết nối…</span>
             </span>
+          </div>
+
+          <div class="camera-row start-actions">
+            <button id="quick-label-photo" class="button button-secondary" type="button">Chụp ảnh nhãn</button>
+            <button id="start-camera" class="button button-secondary" type="button">
+              <svg class="button-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none">
+                <path d="M3 7V4h3M14 4h3v3M17 13v3h-3M6 16H3v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M6 8v4M8.7 8v4M11.3 8v4M14 8v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+              Quét mã vạch
+            </button>
+            <button id="stop-camera" class="button button-quiet" type="button" hidden>Dừng camera</button>
+
           </div>
 
           <form id="lookup-form" novalidate>
@@ -104,18 +117,6 @@
           </div>
 
           </details>
-          <div class="camera-row">
-            <button id="quick-label-photo" class="button button-secondary" type="button">Chụp chữ trên bao bì</button>
-            <button id="start-camera" class="button button-secondary" type="button">
-              <svg class="button-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none">
-                <path d="M3 7V4h3M14 4h3v3M17 13v3h-3M6 16H3v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-                <path d="M6 8v4M8.7 8v4M11.3 8v4M14 8v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-              </svg>
-              Quét bằng camera
-            </button>
-            <button id="stop-camera" class="button button-quiet" type="button" hidden>Dừng camera</button>
-            <span class="camera-hint">Đặt mã vạch trước camera và giữ máy vững.</span>
-          </div>
           <div id="camera-region" class="camera-region" hidden>
             <video id="camera-preview" muted playsinline aria-label="Hình ảnh từ camera để quét mã vạch"></video>
             <p id="camera-status" class="camera-status" role="status" aria-live="polite"></p>
@@ -146,7 +147,7 @@
           <button id="retry-lookup" class="button button-secondary" type="button">Thử tra cứu lại</button>
           <button id="lookup-read-photo" class="button button-secondary" type="button">Đọc chữ trên bao bì</button>
         </div>
-        <p class="speech-privacy-note">Khi dùng giọng Google Cloud, văn bản bạn chọn sẽ được gửi tới Google để tạo âm thanh. Giọng có sẵn trên thiết bị không gửi văn bản ra ngoài.</p>
+        <p class="speech-privacy-note">Khi dùng giọng Google Cloud, văn bản bạn chọn được gửi tới Google để tạo âm thanh. Giọng có sẵn do trình duyệt hoặc thiết bị quản lý.</p>
         <section id="watch-results" class="watch-results" aria-labelledby="watch-results-title" hidden>
           <h3 id="watch-results-title">Đối chiếu cụm từ bạn đã thêm</h3>
           <p id="watch-results-status" class="watch-result-status" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -160,14 +161,14 @@
             <div class="tool-card-heading">
               <span class="tool-icon image-icon" aria-hidden="true">▧</span>
               <div>
-                <p class="eyebrow">OCR TRÊN THIẾT BỊ</p>
+                <p class="eyebrow">CHỤP ẢNH ĐỂ ĐỌC</p>
                 <h3 id="ocr-title">Đọc chữ từ ảnh nhãn</h3>
               </div>
               <span class="local-badge">Không tải ảnh lên</span>
             </div>
-            <p class="tool-description">Chọn hoặc chụp ảnh để nhận dạng tiếng Việt. Bạn có thể sửa văn bản và đối chiếu với ảnh trước khi thêm vào bản xem trên máy.</p>
+            <p class="tool-description">Chụp sát phần chữ cần đọc. Nhận được chữ rồi, bấm Nghe chữ trên nhãn.</p>
             <button id="choose-label-image" class="button button-secondary tool-action" type="button" aria-expanded="false" aria-controls="ocr-workspace">Chụp hoặc chọn ảnh nhãn</button>
-            <button id="enter-manual-text" class="text-button" type="button" aria-expanded="false" aria-controls="ocr-workspace">Nhập văn bản bằng tay, không cần ảnh</button>
+            <button id="enter-manual-text" class="text-button" type="button" aria-expanded="false" aria-controls="ocr-workspace">Tự nhập chữ cần nghe</button>
             <input id="label-image" class="visually-hidden" type="file" accept="image/*" capture="environment" tabindex="-1" aria-label="Chọn hoặc chụp ảnh nhãn thực phẩm">
             <p class="privacy-note">Ảnh và nội dung OCR không được gửi lên máy chủ. Chọn ảnh rõ, đủ sáng và không bị nghiêng để dễ đọc hơn.</p>
             <div id="ocr-workspace" class="ocr-workspace" hidden>
@@ -182,6 +183,8 @@
                     <p id="photo-barcode-message"></p>
                     <button id="lookup-photo-barcode" class="button button-primary" type="button">Tra cứu sản phẩm này</button>
                   </div>
+                  <button id="read-photo-text" class="button button-secondary" type="button" disabled>Đọc chữ trong ảnh này</button>
+                  <details class="photo-options source-details"><summary>Chọn vùng chữ hoặc đọc lại ảnh</summary>
                   <label class="field-label" for="photo-reading-mode">Bạn muốn đọc gì trong ảnh?</label>
                   <select id="photo-reading-mode">
                     <option value="auto">Tự tìm mã vạch trước</option>
@@ -190,15 +193,8 @@
                   <button id="reread-label-photo" class="button button-secondary" type="button" disabled>Đọc lại ảnh theo lựa chọn</button>
                   <button id="select-photo-region" class="button button-secondary" type="button" aria-pressed="false" disabled>Chọn vùng chữ trong ảnh</button>
                   <button id="reset-photo-region" class="text-button" type="button" hidden>Dùng lại toàn ảnh</button>
-                  <p class="field-help">Nếu ảnh có nhiều nền hoặc chữ bị lẫn: chọn vùng chữ, kéo một khung quanh đoạn cần đọc, rồi bấm Đọc lại ảnh. Bạn cũng có thể chụp sát riêng đoạn chữ đó.</p>
-                  <label class="field-label" for="ocr-field">Nội dung này thuộc mục nào?</label>
-                  <select id="ocr-field" name="ocr-field">
-                    <option value="ingredients_text">Thành phần</option>
-                    <option value="allergens">Chất gây dị ứng được ghi nhận</option>
-                    <option value="may_contain_allergens">Có thể chứa</option>
-                    <option value="nutrition">Dinh dưỡng</option>
-                    <option value="name">Tên sản phẩm</option>
-                  </select>
+                  <p class="field-help">Nếu ảnh có nhiều nền hoặc chữ bị lẫn: chọn vùng chữ, kéo một khung quanh đoạn cần đọc, ảnh sẽ được đọc lại ngay. Bạn cũng có thể chụp sát riêng đoạn chữ đó.</p>
+                  </details>
                   <label class="field-label" for="ocr-text">Văn bản nhận dạng (có thể sửa)</label>
                   <textarea id="ocr-text" rows="6" maxlength="12000" placeholder="Văn bản nhận dạng sẽ xuất hiện ở đây…"></textarea>
                   <details id="ocr-draft-region" class="source-details" hidden>
@@ -208,16 +204,26 @@
                     <button id="use-ocr-draft" class="button button-secondary" type="button">Đưa bản chép vào ô để sửa</button>
                   </details>
                   <p id="ocr-watch-preview" class="watch-preview" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+                  <div class="ocr-actions">
+                    <button id="listen-label-text" class="button button-primary" type="button" disabled>Nghe chữ trên nhãn</button>
+                    <button id="clear-ocr" class="button button-quiet" type="button">Đóng và xóa ảnh</button>
+                  </div>
+                  <details id="ocr-advanced" class="source-details"><summary>Thêm chữ này vào thông tin sản phẩm</summary>
+                  <label class="field-label" for="ocr-field">Nội dung này thuộc mục nào?</label>
+                  <select id="ocr-field" name="ocr-field">
+                    <option value="ingredients_text">Thành phần</option>
+                    <option value="allergens">Chất gây dị ứng được ghi nhận</option>
+                    <option value="may_contain_allergens">Có thể chứa</option>
+                    <option value="nutrition">Dinh dưỡng</option>
+                    <option value="name">Tên sản phẩm</option>
+                  </select>
                   <label class="check-row ocr-confirm-row" for="ocr-confirm">
                     <input id="ocr-confirm" type="checkbox">
                     <span>Tôi đã đối chiếu văn bản này với nhãn trên bao bì.</span>
                   </label>
-                  <div class="ocr-actions">
-                    <button id="listen-label-text" class="button button-secondary" type="button" disabled>Nghe chữ trên nhãn</button>
                     <button id="apply-ocr" class="button button-primary" type="button" disabled>Thêm vào bản xem trên máy</button>
-                    <button id="clear-ocr" class="button button-quiet" type="button">Đóng và xóa ảnh</button>
-                  </div>
                   <p class="privacy-note">Văn bản nhận dạng hoặc nhập tay vẫn được đánh dấu chưa xác minh; thao tác đối chiếu không thay thế thông tin của nhà sản xuất.</p>
+                  </details>
                 </div>
               </div>
             </div>

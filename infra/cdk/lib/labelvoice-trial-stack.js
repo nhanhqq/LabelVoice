@@ -97,6 +97,7 @@ class LabelVoiceTrialStack extends cdk.Stack {
 
     const routes = [
       { id: 'WebRootRoute', key: 'GET /' },
+      { id: 'WebAssetProxyRoute', key: 'GET /{proxy+}' },
       { id: 'WebIndexRoute', key: 'GET /index.html' },
       { id: 'WebStylesRoute', key: 'GET /styles.css' },
       { id: 'WebScriptRoute', key: 'GET /app.js' },
