@@ -10,7 +10,18 @@ from urllib.parse import unquote, urlsplit
 from labelvoice import __version__
 from labelvoice.catalog import get_product
 from labelvoice.gtin import InvalidGTIN, parse_gtin
+from labelvoice.google_tts import (
+    MAX_TEXT_BYTES,
+    SpeechNotConfigured,
+    SpeechRateLimited,
+    SpeechUpstreamUnavailable,
+    synthesize_vietnamese,
+)
 from labelvoice.off import OFFConfig, OpenFoodFactsClient
+
+
+def _reject_json_constant(value: str):
+    raise ValueError(f"invalid JSON numeric constant: {value}")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -24,6 +35,7 @@ class Handler(BaseHTTPRequestHandler):
         "/styles.css": "styles.css",
         "/app.js": "app.js",
         "/features.js": "features.js",
+        "/speech.js": "speech.js",
         "/vendor/THIRD_PARTY_NOTICES.md": "vendor/THIRD_PARTY_NOTICES.md",
         "/vendor/tesseract/LICENSE.md": "vendor/tesseract/LICENSE.md",
         "/vendor/tesseract/tesseract.min.js.LICENSE.txt": "vendor/tesseract/tesseract.min.js.LICENSE.txt",
@@ -127,21 +139,61 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_POST(self) -> None:
-        self._send(405, {"code": "METHOD_NOT_ALLOWED", "message": "Local demo is read-only"},
-                   {"Allow": "GET, HEAD"})
+        if urlsplit(self.path).path != "/v1/speech":
+            self._send(405, {"code": "METHOD_NOT_ALLOWED", "message": "Route is read-only"},
+                       {"Allow": "GET, HEAD, POST"})
+            return
+        try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            content_length = 0
+        if content_length <= 0 or content_length > MAX_TEXT_BYTES * 4 + 256:
+            self._send(400, {"code": "INVALID_SPEECH_REQUEST", "message": "Speech text is empty or too long"})
+            return
+        try:
+            payload = json.loads(self.rfile.read(content_length), parse_constant=_reject_json_constant)
+            text = payload.get("text") if isinstance(payload, dict) else None
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError("Speech text is empty")
+            if len(text.encode("utf-8")) > MAX_TEXT_BYTES:
+                self._send(413, {"code": "SPEECH_TEXT_TOO_LONG", "message": "Đoạn cần đọc quá dài. Hãy đọc riêng từng mục."})
+                return
+            audio = synthesize_vietnamese(text)
+        except SpeechNotConfigured:
+            self._send(503, {"code": "GOOGLE_TTS_NOT_READY", "message": "Google Cloud Text-to-Speech chưa được cấu hình"})
+            return
+        except SpeechRateLimited:
+            self._send(429, {"code": "GOOGLE_TTS_RATE_LIMITED", "message": "Google Cloud Text-to-Speech đang giới hạn yêu cầu"})
+            return
+        except SpeechUpstreamUnavailable:
+            self._send(502, {"code": "GOOGLE_TTS_UNAVAILABLE", "message": "Google Cloud Text-to-Speech hiện không khả dụng"})
+            return
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
+            self._send(400, {"code": "INVALID_SPEECH_REQUEST", "message": "Đoạn văn bản cần đọc không hợp lệ"})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/mpeg")
+        self.send_header("Content-Length", str(len(audio)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(audio)
+
+    def _method_not_allowed(self) -> None:
+        self._send(405, {"code": "METHOD_NOT_ALLOWED", "message": "Method not allowed"},
+                   {"Allow": "GET, HEAD, POST"})
 
     def do_PUT(self) -> None:
-        self.do_POST()
+        self._method_not_allowed()
 
     def do_DELETE(self) -> None:
-        self.do_POST()
+        self._method_not_allowed()
 
     def do_PATCH(self) -> None:
-        self.do_POST()
+        self._method_not_allowed()
 
     def do_OPTIONS(self) -> None:
-        self._send(405, {"code": "METHOD_NOT_ALLOWED", "message": "Local demo does not expose cross-origin methods"},
-                   {"Allow": "GET, HEAD"})
+        self._method_not_allowed()
 
     def do_HEAD(self) -> None:
         path = urlsplit(self.path).path

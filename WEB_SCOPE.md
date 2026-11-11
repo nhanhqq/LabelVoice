@@ -25,6 +25,12 @@ The website provides:
   state without ranking products.
 - Recent barcode history only after opt-in. The browser stores barcode and timestamp
   only; the page offers a clear action.
+- Personal watch phrases can be added and matched against available ingredient,
+  allergen, nutrition, and OCR text. The phrase list is session-only unless the user
+  opts in to browser storage; individual terms and the complete list can be removed.
+  A match is a text search, not an allergen classification or safety conclusion.
+- Product results can be exported by user action as a plain-text summary containing
+  displayed field values, evidence states, source names, and a clear data limitation.
 - On-device Vietnamese OCR from a user-selected label photo. OCR remains unverified,
   can be corrected before display, and never replaces original evidence or goes to the API.
 - No account requirement for the local demonstration and no camera/audio upload.
@@ -55,8 +61,12 @@ bounded request controls, and be deleted after verification.
    and can be cleared.
 8. OCR assets load from the local server; selected photos are not sent to the API,
    and OCR evidence stays marked unverified.
-9. At narrow and wide widths the page remains readable without horizontal scroll.
-10. Local smoke and unit checks pass; the short AWS smoke deployment is deleted and
+9. Watch phrases are searched only in available displayed text; no-match and
+   unavailable-text states do not imply absence. Browser storage is opt-in and clearable.
+10. Export contains field evidence state/source and a limitation statement, and is
+    created locally only after the user activates the download.
+11. At narrow and wide widths the page remains readable without horizontal scroll.
+12. Local smoke and unit checks pass; the short AWS smoke deployment is deleted and
     account resources are checked after teardown.
 
 Production readiness also requires real, licensed product data, a deployed domain,

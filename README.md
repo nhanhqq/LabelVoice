@@ -2,12 +2,12 @@
 
 LabelVoice is a responsive Vietnamese website for looking up packaged-food label
 information. It supports manual barcode entry, optional browser camera scanning,
-source/evidence status, browser speech, side-by-side comparison, optional local
+source/evidence status, speech playback, side-by-side comparison, optional local
 scan history, and on-device Vietnamese OCR. There is no native or installable app.
 
-The local site and API run together and intentionally make no AWS or paid-provider
-calls. Product lookup uses one clearly marked synthetic fixture unless a real data
-source is explicitly configured. See [web scope](WEB_SCOPE.md) and the
+The local site and API run together; cloud providers are disabled by default.
+Product lookup uses one clearly marked synthetic fixture unless a real data source
+is explicitly configured. See [web scope](WEB_SCOPE.md) and the
 [implementation plan](LabelVoice_Master_Implementation_Plan_v3.md).
 
 ## Run locally
@@ -30,12 +30,21 @@ plus timestamp in this browser; clear it from the page. The label photo reader u
 locally bundled Tesseract.js and a Vietnamese model. Photos are processed in the
 browser; corrected OCR stays marked unverified in a temporary local view and is never
 sent to the API or saved in scan history. See the [third-party notices](backend/src/labelvoice/web/vendor/THIRD_PARTY_NOTICES.md)
-for licenses.
+for licenses. A personal watch list can search exact phrases in displayed ingredient,
+allergen, nutrition, and OCR text; it does not make a safety determination and is
+saved in this browser only after opt-in. Product results can also be downloaded as a
+plain-text summary with evidence states and source notes.
 
 An optional Open Food Facts adapter is disabled by default. When explicitly enabled
 with a real project contact email, it uses conservative request limits and an
 in-memory cache; it is for local testing and does not establish a production-wide
 spend cap.
+
+Google Cloud Text-to-Speech is also opt-in. It requires the optional dependencies
+in `backend/requirements-tts.txt`, an enabled Cloud Text-to-Speech API, billing,
+and local Application Default Credentials. When enabled, selected text is sent to
+Google Cloud to create MP3 audio; otherwise the website uses an available
+Vietnamese browser voice.
 
 ## Verify
 

@@ -1,8 +1,9 @@
 # LabelVoice local website and API
 
-The local server hosts the responsive website and its read-only API on the same
-origin. It binds to loopback and has no AWS SDK, cloud credentials, or AWS billable
-operations. There is no native/installable app. Product lookup uses one clearly
+The local server hosts the responsive website and local API on the same origin.
+It binds to loopback and makes no cloud-provider calls by default. The product
+lookup API is read-only; an optional speech route synthesizes audio. There is no
+native/installable app. Product lookup uses one clearly
 marked synthetic fixture. Open Food Facts (OFF) is disabled by default; enable it
 only with a real project contact email.
 
@@ -55,3 +56,24 @@ cross-instance quota, and a current provider contract check. OFF data is ODbL an
 individual contents are under the Database Contents License; this site does not
 download or redistribute product images. See the [OFF API guide](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/)
 and [license guide](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side/).
+
+## Optional Google Cloud Text-to-Speech
+
+The web player requests Vietnamese MP3 audio from the local `/v1/speech` route.
+Google Cloud Text-to-Speech is disabled by default; when disabled, the website
+falls back to a Vietnamese voice available in the browser. Google Cloud requires
+the API to be enabled with billing and authenticated Application Default
+Credentials. Install the optional auth package, set up ADC using the Google Cloud
+CLI, then enable the provider for the local server:
+
+```powershell
+py -3 -m pip install -r requirements-tts.txt
+gcloud init
+gcloud auth application-default login
+$env:LABELVOICE_GOOGLE_TTS_ENABLED = "true"
+```
+
+Use a Google Cloud project with the Cloud Text-to-Speech API enabled. Do not put
+credentials or access tokens in this repository. The server uses the Vietnamese
+`vi-VN-Neural2-A` voice; selected product text is sent to Google only when the
+provider is enabled.

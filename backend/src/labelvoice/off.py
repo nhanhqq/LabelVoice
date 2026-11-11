@@ -19,6 +19,7 @@ from urllib.parse import urlencode, quote, urlparse
 from urllib.request import Request, urlopen
 
 from labelvoice.evidence import Candidate, EvidenceState, SourceKind, resolve_field
+from labelvoice.reviewed import reviewed_fields_for
 
 
 FIELDS = "code,product_name,product_name_vi,ingredients_text,ingredients_text_vi,allergens,traces,nutriments,last_modified_t,brands,quantity,packaging,countries"
@@ -254,7 +255,7 @@ class OpenFoodFactsClient:
             status = payload.get("status") if isinstance(payload, dict) else None
             if status is not None and status not in ("success", "success_with_errors"):
                 return LookupResult("unavailable")
-            normalized = normalize_off_product(gtin, product)
+            normalized = normalize_off_product(gtin, product, reviewed_fields=reviewed_fields_for(gtin))
         except (UnicodeDecodeError, json.JSONDecodeError, AttributeError, TypeError, ValueError):
             return LookupResult("unavailable")
         return LookupResult("found", normalized)

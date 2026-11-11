@@ -5,11 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f4f5ef">
     <meta name="description" content="Tra cứu và đọc nhãn thực phẩm. Xem rõ nguồn, so sánh dữ liệu, nghe nội dung và xử lý ảnh ngay trên thiết bị.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Crect width=%2240%22 height=%2240%22 rx=%2212%22 fill=%22%23126448%22/%3E%3Cpath d=%22M9 9v22M14 9v22M20 9v22M26 9v22M31 9v22%22 stroke=%22white%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2231%22 cy=%2231%22 r=%223.5%22 fill=%22%23f2b84b%22/%3E%3C/svg%3E">
     <title>LabelVoice — Đọc nhãn, hiểu rõ từng nguồn</title>
-    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/styles.css?v=20261109-accessible-results">
     <script src="/vendor/tesseract/tesseract.min.js" defer></script>
-    <script src="/app.js" defer></script>
-    <script src="/features.js" defer></script>
+    <script src="/speech.js?v=20261109-accessible-results" defer></script>
+    <script src="/app.js?v=20261109-accessible-results" defer></script>
+    <script src="/features.js?v=20261109-accessible-results" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Bỏ qua phần đầu trang</a>
@@ -135,6 +137,44 @@
             <p class="privacy-note">Tắt lưu không xóa dữ liệu cũ; dùng nút “Xóa lịch sử” để xóa ngay.</p>
           </section>
 
+          <section class="tool-card watch-tool" aria-labelledby="watch-title">
+            <div class="tool-card-heading">
+              <span class="tool-icon watch-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8" />
+                  <path d="m16 16 4 4M8 10.8h5.6M10.8 8v5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              </span>
+              <div>
+                <p class="eyebrow">CÔNG CỤ CÁ NHÂN</p>
+                <h3 id="watch-title">Từ cần chú ý</h3>
+              </div>
+            </div>
+            <p class="tool-description">Thêm cụm từ bạn muốn tìm. LabelVoice chỉ dò văn bản đang có trong dữ liệu hoặc OCR, không kết luận sản phẩm có an toàn hay không.</p>
+            <form id="watch-form" class="watch-form" novalidate>
+              <div class="watch-input-wrap">
+                <label class="field-label" for="watch-input">Cụm từ cần dò</label>
+                <input id="watch-input" name="watch-term" type="text" maxlength="64" autocomplete="off" aria-describedby="watch-help watch-error" placeholder="Ví dụ: đậu phộng">
+              </div>
+              <button class="button button-secondary" type="submit">Thêm từ</button>
+            </form>
+            <p id="watch-help" class="field-help">Tối đa 20 cụm từ. So khớp văn bản không phân biệt chữ hoa, chữ thường.</p>
+            <p id="watch-error" class="form-error" role="alert" hidden></p>
+            <label class="check-row" for="watch-save-opt-in">
+              <input id="watch-save-opt-in" type="checkbox">
+              <span>Lưu danh sách trên trình duyệt này</span>
+            </label>
+            <div class="watch-list-region">
+              <div class="history-heading">
+                <p class="field-label" id="watch-list-title">Danh sách của bạn</p>
+                <button id="clear-watch-list" class="text-button" type="button">Xóa danh sách</button>
+              </div>
+              <ul id="watch-list" class="watch-list" aria-labelledby="watch-list-title"></ul>
+              <p id="watch-empty" class="empty-note">Chưa có cụm từ nào.</p>
+            </div>
+            <p id="watch-storage-status" class="privacy-note" role="status" aria-live="polite" aria-atomic="true">Danh sách chỉ tồn tại trong phiên này cho đến khi bạn bật lưu.</p>
+          </section>
+
           <section class="tool-card compare-tool" aria-labelledby="compare-title">
             <div class="tool-card-heading">
               <span class="tool-icon compare-icon" aria-hidden="true">⇄</span>
@@ -177,15 +217,16 @@
                   </select>
                   <label class="field-label" for="ocr-text">Văn bản nhận dạng (có thể sửa)</label>
                   <textarea id="ocr-text" rows="6" maxlength="12000" placeholder="Văn bản nhận dạng sẽ xuất hiện ở đây…"></textarea>
+                  <p id="ocr-watch-preview" class="watch-preview" role="status" aria-live="polite" aria-atomic="true" hidden></p>
                   <label class="check-row ocr-confirm-row" for="ocr-confirm">
                     <input id="ocr-confirm" type="checkbox">
-                    <span>Tôi đã đối chiếu và sửa văn bản theo ảnh nhãn.</span>
+                    <span>Tôi đã đối chiếu văn bản này với nhãn trên bao bì.</span>
                   </label>
                   <div class="ocr-actions">
                     <button id="apply-ocr" class="button button-primary" type="button" disabled>Thêm vào bản xem trên máy</button>
                     <button id="clear-ocr" class="button button-quiet" type="button">Đóng và xóa ảnh</button>
                   </div>
-                  <p class="privacy-note">Văn bản OCR vẫn được đánh dấu chưa xác minh; thao tác đối chiếu không thay thế thông tin của nhà sản xuất.</p>
+                  <p class="privacy-note">Văn bản nhận dạng hoặc nhập tay vẫn được đánh dấu chưa xác minh; thao tác đối chiếu không thay thế thông tin của nhà sản xuất.</p>
                 </div>
               </div>
             </div>
@@ -201,17 +242,26 @@
           </div>
           <div class="result-actions">
             <button id="reading-toggle" class="button button-secondary" type="button" aria-pressed="false">Chế độ chữ lớn</button>
+            <button id="export-summary" class="button button-secondary" type="button" disabled>Tải bản tóm tắt</button>
             <button id="speak-result" class="button button-secondary" type="button" disabled>
               <svg class="button-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none">
                 <path d="M4 8v4h3l4 3V5L7 8H4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
                 <path d="M14 7a4 4 0 0 1 0 6M15.8 4.8a7 7 0 0 1 0 10.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
               </svg>
-              <span id="speak-label">Nghe toàn bộ</span>
+              <span id="speak-label">Nghe tóm tắt</span>
             </button>
             <button id="stop-speech" class="button button-quiet" type="button" hidden>Dừng đọc</button>
+            <audio id="speech-audio" controls hidden aria-label="Điều khiển âm thanh đọc"></audio>
           </div>
         </div>
         <p id="result-status" class="result-status" role="status" aria-live="polite"></p>
+        <p class="speech-privacy-note">Khi dùng giọng Google Cloud, văn bản bạn chọn sẽ được gửi tới Google để tạo âm thanh. Giọng có sẵn trên thiết bị không gửi văn bản ra ngoài.</p>
+        <section id="watch-results" class="watch-results" aria-labelledby="watch-results-title" hidden>
+          <h3 id="watch-results-title">Đối chiếu cụm từ bạn đã thêm</h3>
+          <p id="watch-results-status" class="watch-result-status" role="status" aria-live="polite" aria-atomic="true"></p>
+          <div id="watch-results-content"></div>
+          <p class="watch-disclaimer">Đây chỉ là phép dò văn bản trên dữ liệu hiện có. Không tìm thấy cụm từ không chứng minh chất đó vắng mặt; hãy kiểm tra bao bì thực tế.</p>
+        </section>
         <div id="product-card" class="product-card"></div>
       </section>
 

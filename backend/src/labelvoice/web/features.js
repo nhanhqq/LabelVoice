@@ -16,7 +16,6 @@
   const resultStatus = document.querySelector("#result-status");
   const productCard = document.querySelector("#product-card");
   const speakButton = document.querySelector("#speak-result");
-  const stopSpeechButton = document.querySelector("#stop-speech");
   const readingButton = document.querySelector("#reading-toggle");
   const historyOptIn = document.querySelector("#history-opt-in");
   const historyRegion = document.querySelector("#history-region");
@@ -31,9 +30,24 @@
   const compareError = document.querySelector("#compare-error");
   const compareStatus = document.querySelector("#compare-status");
   const compareResults = document.querySelector("#compare-results");
+  const watchForm = document.querySelector("#watch-form");
+  const watchInput = document.querySelector("#watch-input");
+  const watchError = document.querySelector("#watch-error");
+  const watchSaveOptIn = document.querySelector("#watch-save-opt-in");
+  const watchList = document.querySelector("#watch-list");
+  const watchEmpty = document.querySelector("#watch-empty");
+  const watchStorageStatus = document.querySelector("#watch-storage-status");
+  const clearWatchList = document.querySelector("#clear-watch-list");
+  const watchResults = document.querySelector("#watch-results");
+  const watchResultsStatus = document.querySelector("#watch-results-status");
+  const watchResultsContent = document.querySelector("#watch-results-content");
+  const ocrWatchPreview = document.querySelector("#ocr-watch-preview");
+  const exportSummaryButton = document.querySelector("#export-summary");
 
   const HISTORY_KEY = "labelvoice.recent-lookups.v1";
+  const WATCH_KEY = "labelvoice.watch-terms.v1";
   const MAX_HISTORY = 8;
+  const MAX_WATCH_TERMS = 20;
   const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
   const fields = ["name", "brands", "quantity", "ingredients_text", "allergens", "may_contain_allergens", "nutrition", "packaging", "countries"];
   const labels = {
@@ -62,9 +76,10 @@
     NO_EVIDENCE: "Chưa có bằng chứng cho trường này.",
   };
   const localProducts = new Map();
+  let watchTerms = [];
   let ocrWorker = null;
   let imageUrl = null;
-  let speech = null;
+  let ocrBusy = false;
   let compareBusy = false;
 
   function make(tag, className, value) {
@@ -94,6 +109,32 @@
     } catch {
       return [];
     }
+  }
+
+  function productNameField(productFields) {
+    const nameField = productFields?.name || {};
+    const brandField = productFields?.brands || {};
+    const name = fieldValue(nameField);
+    const brand = fieldValue(brandField);
+    if (nameField.evidence_state === "CONFLICT" && Array.isArray(nameField.alternatives)) {
+      const reviewedName = nameField.alternatives.find((alternative) =>
+        typeof alternative.source_ref === "string"
+        && alternative.source_ref.startsWith("curated:https://www.vinamilk.com.vn/")
+        && typeof alternative.value === "string"
+      )?.value;
+      if (reviewedName) return { ...nameField, value: brand ? `${brand} · ${reviewedName}` : reviewedName };
+    }
+    if (!name || !brand || nameField.evidence_state !== "PRESENT" || brandField.evidence_state !== "PRESENT") return nameField;
+    const normalizedName = name.toLocaleLowerCase("vi-VN");
+    const normalizedBrand = brand.toLocaleLowerCase("vi-VN");
+    if (normalizedName.startsWith(normalizedBrand)) return nameField;
+    const nameRefs = Array.isArray(nameField.source_refs) ? nameField.source_refs : [];
+    const brandRefs = Array.isArray(brandField.source_refs) ? brandField.source_refs : [];
+    return {
+      ...nameField,
+      value: `${brand} · ${name}`,
+      source_refs: [...new Set([...nameRefs, ...brandRefs])],
+    };
   }
 
   function saveHistory(code) {
@@ -140,6 +181,8 @@
   };
 
   historyOptIn.addEventListener("change", renderHistory);
+  initializeWatchList();
+  exportSummaryButton.addEventListener("click", exportProductSummary);
   document.querySelector("#clear-history").addEventListener("click", () => {
     try {
       localStorage.removeItem(HISTORY_KEY);
@@ -168,11 +211,307 @@
     return "";
   }
 
+  function cleanWatchTerm(value) {
+    if (typeof value !== "string") return "";
+    return value.normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
+  }
+
+  function comparableText(value) {
+    return cleanWatchTerm(value).toLocaleLowerCase("vi-VN");
+  }
+
+  function readWatchList() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(WATCH_KEY) || "null");
+      if (!saved || saved.enabled !== true || !Array.isArray(saved.terms)) return { enabled: false, terms: [] };
+      const terms = [];
+      for (const raw of saved.terms) {
+        const term = cleanWatchTerm(raw);
+        if (Array.from(term).length < 2 || terms.some((item) => comparableText(item) === comparableText(term))) continue;
+        terms.push(term);
+        if (terms.length >= MAX_WATCH_TERMS) break;
+      }
+      return { enabled: true, terms };
+    } catch {
+      return { enabled: false, terms: [] };
+    }
+  }
+
+  function persistWatchList() {
+    if (!watchSaveOptIn.checked) {
+      watchStorageStatus.textContent = "Danh sách chỉ tồn tại trong phiên này cho đến khi bạn bật lưu.";
+      return false;
+    }
+    try {
+      localStorage.setItem(WATCH_KEY, JSON.stringify({ enabled: true, terms: watchTerms }));
+      watchStorageStatus.textContent = "Danh sách được lưu trong bộ nhớ trình duyệt trên thiết bị này. Dùng nút Xóa danh sách để xóa.";
+      return true;
+    } catch {
+      watchSaveOptIn.checked = false;
+      watchStorageStatus.textContent = "Không thể lưu danh sách trên trình duyệt này; các cụm từ vẫn dùng được trong phiên hiện tại.";
+      return null;
+    }
+  }
+
+  function updateWatchStoragePreference() {
+    if (watchSaveOptIn.checked) {
+      persistWatchList();
+      return;
+    }
+    try {
+      localStorage.removeItem(WATCH_KEY);
+      watchStorageStatus.textContent = "Đã tắt lưu và xóa danh sách khỏi bộ nhớ trình duyệt.";
+    } catch {
+      watchStorageStatus.textContent = "Đã tắt lưu cho phiên này, nhưng trình duyệt không cho xóa dữ liệu cũ. Hãy xóa dữ liệu trang web trong cài đặt trình duyệt.";
+    }
+  }
+
+  function matchingTerms(text) {
+    const haystack = comparableText(text);
+    if (!haystack) return [];
+    return watchTerms.filter((term) => haystack.includes(comparableText(term)));
+  }
+
+  function renderWatchList() {
+    watchList.replaceChildren();
+    for (const term of watchTerms) {
+      const row = make("li", "watch-term");
+      row.append(make("span", "", term));
+      const remove = make("button", "", "Xóa");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Xóa cụm từ cần chú ý: " + term);
+      remove.addEventListener("click", () => {
+        watchTerms = watchTerms.filter((item) => item !== term);
+        const saved = persistWatchList();
+        if (saved !== null) watchStorageStatus.textContent = "Đã xóa cụm từ “" + term + "”. " + (saved ? "Danh sách còn lại được lưu trên thiết bị." : "Danh sách còn lại chỉ giữ trong phiên này.");
+        renderWatchList();
+        renderWatchResults();
+        renderOcrWatchPreview();
+      });
+      row.append(remove);
+      watchList.append(row);
+    }
+    watchEmpty.hidden = watchTerms.length > 0;
+    clearWatchList.disabled = watchTerms.length === 0;
+    renderWatchResults();
+    renderOcrWatchPreview();
+  }
+
+  const watchFieldKeys = ["ingredients_text", "allergens", "may_contain_allergens", "nutrition"];
+
+  function watchEvidence(product) {
+    const evidence = [];
+    for (const key of watchFieldKeys) {
+      const field = product?.fields?.[key];
+      if (!field) continue;
+      const value = fieldValue(field);
+      if (value) evidence.push({ key, value, state: field.evidence_state || "UNKNOWN", source: sourceName(field.source_refs), warnings: Array.isArray(field.warnings) ? field.warnings : [] });
+      for (const alternative of Array.isArray(field.alternatives) ? field.alternatives : []) {
+        const alternativeValue = fieldValue({ value: alternative.value });
+        if (alternativeValue) evidence.push({
+          key,
+          value: alternativeValue,
+          state: alternative.evidence_state || alternative.state || field.evidence_state || "CONFLICT",
+          source: sourceName(alternative.source_ref ? [alternative.source_ref] : field.source_refs),
+          warnings: Array.isArray(alternative.warnings) ? alternative.warnings : (Array.isArray(field.warnings) ? field.warnings : []),
+        });
+      }
+    }
+    return evidence;
+  }
+
+  function collectWatchMatches(product) {
+    const matches = [];
+    for (const evidence of watchEvidence(product)) {
+      for (const term of matchingTerms(evidence.value)) {
+        matches.push({ ...evidence, term });
+      }
+    }
+    return matches;
+  }
+
+  function renderWatchResults() {
+    const state = window.LabelVoiceState;
+    exportSummaryButton.disabled = !state?.product || !state?.gtin;
+    watchResults.hidden = watchTerms.length === 0 || !state?.product;
+    watchResultsStatus.textContent = "";
+    watchResultsContent.replaceChildren();
+    if (watchResults.hidden) return;
+
+    const evidence = watchEvidence(state.product);
+    const matches = collectWatchMatches(state.product);
+    if (!evidence.length) {
+      watchResultsStatus.textContent = "Chưa có văn bản thành phần hoặc dị ứng để dò. Không thể xác định các cụm từ này có hay không trên sản phẩm.";
+      return;
+    }
+    if (!matches.length) {
+      watchResultsStatus.textContent = "Chưa tìm thấy cụm từ trùng trong văn bản thành phần, dị ứng hoặc dinh dưỡng hiện có. Bạn có thể dùng OCR để dò nội dung trên bao bì.";
+      return;
+    }
+
+    watchResultsStatus.textContent = "Tìm thấy " + matches.length + " vị trí có cụm từ trùng trong dữ liệu hiện có.";
+    const list = make("ul", "watch-results-list");
+    for (const match of matches) {
+      const item = make("li", "");
+      item.append(document.createTextNode("“" + match.term + "” · " + (labels[match.key] || match.key) + " · " + (states[match.state] || states.UNKNOWN)));
+      const caution = match.warnings.map((warning) => warnings[warning]).filter(Boolean).join(" ");
+      item.append(make("span", "watch-result-detail", "Nguồn: " + match.source + (caution ? " · Lưu ý: " + caution : "") + " · " + match.value.slice(0, 260)));
+      list.append(item);
+    }
+    watchResultsContent.append(list);
+  }
+
+  function renderOcrWatchPreview() {
+    const text = ocrText.value.trim();
+    if (!watchTerms.length || !text) {
+      ocrWatchPreview.hidden = true;
+      ocrWatchPreview.textContent = "";
+      return;
+    }
+    const matches = matchingTerms(text);
+    ocrWatchPreview.hidden = false;
+    const textType = imageUrl ? "đoạn OCR" : "đoạn văn bản bạn nhập";
+    ocrWatchPreview.textContent = matches.length
+      ? "Cụm từ trùng trong " + textType + ": " + matches.join(", ") + ". Văn bản chưa được xác minh; hãy đối chiếu với bao bì."
+      : "Chưa tìm thấy cụm từ trùng trong " + textType + ". Điều đó không xác nhận chúng vắng mặt trên bao bì.";
+  }
+
+  function initializeWatchList() {
+    const saved = readWatchList();
+    watchSaveOptIn.checked = saved.enabled;
+    watchTerms = saved.terms;
+    if (saved.enabled) watchStorageStatus.textContent = "Đã nạp danh sách được lưu trong trình duyệt trên thiết bị này.";
+    renderWatchList();
+
+    watchForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const term = cleanWatchTerm(watchInput.value);
+      const duplicate = watchTerms.some((item) => comparableText(item) === comparableText(term));
+      if (Array.from(term).length < 2) {
+        watchError.textContent = "Hãy nhập ít nhất hai ký tự để dò.";
+        watchError.hidden = false;
+        watchInput.setAttribute("aria-invalid", "true");
+        watchInput.focus();
+        return;
+      }
+      if (duplicate) {
+        watchError.textContent = "Cụm từ này đã có trong danh sách.";
+        watchError.hidden = false;
+        watchInput.setAttribute("aria-invalid", "true");
+        watchInput.focus();
+        return;
+      }
+      if (watchTerms.length >= MAX_WATCH_TERMS) {
+        watchError.textContent = "Danh sách đã đạt giới hạn 20 cụm từ. Hãy xóa một cụm từ trước.";
+        watchError.hidden = false;
+        watchInput.setAttribute("aria-invalid", "true");
+        watchInput.focus();
+        return;
+      }
+      watchTerms.push(term);
+      watchInput.value = "";
+      watchError.hidden = true;
+      watchInput.removeAttribute("aria-invalid");
+      const saved = persistWatchList();
+      if (saved !== null) watchStorageStatus.textContent = "Đã thêm cụm từ “" + term + "”. " + (saved ? "Danh sách được lưu trên thiết bị." : "Danh sách chỉ giữ trong phiên này.");
+      renderWatchList();
+      watchInput.focus();
+    });
+
+    watchInput.addEventListener("input", () => {
+      watchError.hidden = true;
+      watchInput.removeAttribute("aria-invalid");
+    });
+    watchSaveOptIn.addEventListener("change", updateWatchStoragePreference);
+    clearWatchList.addEventListener("click", () => {
+      watchTerms = [];
+      watchSaveOptIn.checked = false;
+      try {
+        localStorage.removeItem(WATCH_KEY);
+        watchStorageStatus.textContent = "Đã xóa danh sách khỏi phiên này và bộ nhớ trình duyệt.";
+      } catch {
+        watchStorageStatus.textContent = "Đã xóa danh sách khỏi phiên này. Trình duyệt không cho xóa mục đã lưu; hãy xóa dữ liệu trang web trong cài đặt trình duyệt.";
+      }
+      watchError.hidden = true;
+      renderWatchList();
+    });
+
+    const observer = new MutationObserver(renderWatchResults);
+    observer.observe(productCard, { childList: true, subtree: true });
+    ocrText.addEventListener("input", renderOcrWatchPreview);
+  }
+
+  function exportProductSummary() {
+    const state = window.LabelVoiceState;
+    if (!state?.product || !state?.gtin) return;
+    const product = state.product;
+    const fieldSourceRefs = Object.values(product.fields || {}).flatMap((field) => Array.isArray(field?.source_refs) ? field.source_refs : []);
+    const hasFixtureSource = fieldSourceRefs.some((ref) => String(ref).startsWith("fixture:"));
+    const hasOffSource = fieldSourceRefs.some((ref) => String(ref).startsWith("off:"));
+    const hasVinamilkSource = fieldSourceRefs.some((ref) => String(ref).startsWith("curated:https://www.vinamilk.com.vn/"));
+    const hasReviewedSource = fieldSourceRefs.some((ref) => String(ref).startsWith("curated:") || String(ref).startsWith("review:"));
+    let sourceOverview = product.data_mode === "synthetic_fixture" ? "Dữ liệu minh họa, chỉ dùng thử nghiệm" : "Bản xem trên thiết bị";
+    if (product.local_only && hasFixtureSource) sourceOverview = "Bản xem trên thiết bị · có dữ liệu minh họa, chỉ dùng thử nghiệm";
+    else if (product.local_only && hasOffSource) sourceOverview = "Bản xem trên thiết bị · có dữ liệu nền từ Open Food Facts";
+    else if (product.local_only && hasReviewedSource) sourceOverview = "Bản xem trên thiết bị · có bản ghi đã rà soát";
+    else if (product.data_mode === "open_food_facts" && hasVinamilkSource) sourceOverview = "Open Food Facts và Vinamilk";
+    else if (product.data_mode === "open_food_facts") sourceOverview = "Open Food Facts";
+    const lines = [
+      "LABELVOICE — BẢN TÓM TẮT THÔNG TIN NHÃN",
+      "Mã sản phẩm: " + state.gtin,
+      "Tên sản phẩm: " + (fieldValue(productNameField(product.fields)) || "Chưa có thông tin"),
+      "Nguồn dữ liệu: " + sourceOverview,
+    ];
+    if (product.freshness?.source_fetched_at && !hasFixtureSource) lines.push("Thời điểm lấy dữ liệu: " + dateLabel(product.freshness.source_fetched_at));
+    if (product.freshness?.stale && !hasFixtureSource && (hasOffSource || hasReviewedSource)) lines.push("Lưu ý nguồn: dữ liệu có thể đã cũ.");
+    lines.push("", "CÁC TRƯỜNG THÔNG TIN");
+    for (const key of fields) {
+      const field = product.fields?.[key];
+      if (!field) continue;
+      const label = labels[key] || key;
+      const stateName = states[field.evidence_state] || states.UNKNOWN;
+      lines.push("", label + " — " + stateName, "Nguồn: " + sourceName(field.source_refs));
+      if (Array.isArray(field.source_refs) && field.source_refs.length) lines.push("Tham chiếu nguồn: " + field.source_refs.join(", "));
+      if (field.observed_at) lines.push("Thời điểm ghi nhận: " + dateLabel(field.observed_at));
+      const value = fieldValue(field);
+      if (value) lines.push(value);
+      for (const alternative of Array.isArray(field.alternatives) ? field.alternatives : []) {
+        const sourceRef = alternative.source_ref ? " · " + alternative.source_ref : "";
+        lines.push("Giá trị khác: " + (fieldValue({ value: alternative.value }) || "Chưa có giá trị") + " (" + sourceName(alternative.source_ref ? [alternative.source_ref] : field.source_refs) + sourceRef + ")");
+      }
+      for (const warning of Array.isArray(field.warnings) ? field.warnings : []) if (warnings[warning]) lines.push("Lưu ý: " + warnings[warning]);
+      if (!value && !field.alternatives?.length) lines.push("Chưa có thông tin trong dữ liệu hiện tại.");
+    }
+    if (watchTerms.length) {
+      const matches = collectWatchMatches(product);
+      lines.push("", "CỤM TỪ BẠN ĐÃ THÊM");
+      lines.push("Danh sách: " + watchTerms.join(", "));
+      lines.push(matches.length
+        ? "Có cụm từ trùng trong dữ liệu hiển thị: " + matches.map((match) => match.term + " — " + (labels[match.key] || match.key)).join("; ")
+        : "Chưa thấy cụm từ trùng trong các trường văn bản hiện có.");
+    }
+    lines.push("", "LƯU Ý: Bản tóm tắt phản ánh dữ liệu và nguồn được hiển thị tại thời điểm tải. Thông tin thiếu, OCR hoặc cụm từ không trùng không chứng minh chất đó có hay không trên bao bì. Hãy kiểm tra nhãn thực tế; đây không phải xác nhận an toàn hay phù hợp.");
+
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "labelvoice-" + state.gtin + "-" + new Date().toISOString().slice(0, 10) + ".txt";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    resultStatus.textContent = "Đã tải bản tóm tắt văn bản về thiết bị này.";
+  }
+
   function sourceName(refs) {
     if (!Array.isArray(refs) || refs.length === 0) return "Nguồn chưa được cung cấp.";
     const names = [];
     if (refs.some((ref) => String(ref).startsWith("off:"))) names.push("Open Food Facts");
-    if (refs.some((ref) => String(ref).startsWith("curated:") || String(ref).startsWith("review:"))) names.push("bản ghi đã rà soát");
+    const hasVinamilk = refs.some((ref) => String(ref).startsWith("curated:https://www.vinamilk.com.vn/"));
+    if (hasVinamilk) names.push("Vinamilk");
+    if (refs.some((ref) => String(ref).startsWith("review:"))
+      || (refs.some((ref) => String(ref).startsWith("curated:")) && !hasVinamilk)) names.push("bản ghi đã rà soát");
     if (refs.some((ref) => String(ref).startsWith("ocr:"))) names.push("văn bản OCR trên thiết bị");
     if (refs.some((ref) => String(ref).startsWith("transcription:"))) names.push("v\u0103n b\u1ea3n nh\u1eadp tr\u00ean thi\u1ebft b\u1ecb");
     if (!names.length) names.push("bản ghi thử nghiệm");
@@ -181,21 +520,38 @@
 
   function renderEvidenceCard(key, field, gtin) {
     const card = make("article", "evidence-item");
+    card.dataset.field = key;
     card.append(make("h3", "", labels[key] || key));
     const state = field && states[field.evidence_state] ? field.evidence_state : "UNKNOWN";
-    card.append(make("span", "evidence-state " + state.toLowerCase(), states[state]));
     if (state === "CONFLICT" && Array.isArray(field.alternatives)) {
-      const list = make("ul", "conflict-list");
+      const selected = field.alternatives.find((entry) => String(entry.source_ref).startsWith("curated:https://www.vinamilk.com.vn/"));
+      const mainValue = selected?.value ?? field.alternatives.find((entry) => entry.value)?.value;
+      card.append(make("span", "evidence-state " + (selected ? "present" : "conflict"), selected ? "Theo Vinamilk" : "Thông tin khác nhau"));
+      const rawValue = fieldValue({ value: mainValue });
+      const percent = (rawValue.match(/\((\d+(?:[,.]\d+)?)\s*%\)/)?.[1] || rawValue.match(/(\d+(?:[,.]\d+)?)\s*%/)?.[1])?.replace(".", ",");
+      const readableValue = key === "ingredients_text" && selected && /sữa/i.test(rawValue) && /natri\s+selenit/i.test(rawValue) && percent
+        ? `Sữa tươi chiếm ${percent}%. Có chất ổn định, vitamin A, D3 và selen.`
+        : rawValue;
+      card.append(make("p", "evidence-value", readableValue || "Các nguồn ghi thông tin khác nhau."));
+      card.dataset.speechText = key === "ingredients_text" && selected && /sữa/i.test(readableValue)
+        ? readableValue.replace(/\((\d+(?:[,.]\d+)?)\s*%\)/, "$1 phần trăm")
+        : readableValue;
+      const details = document.createElement("details");
+      details.className = "source-details";
+      details.append(make("summary", "", "Xem thông tin từ từng nguồn"));
+      const list = make("ul", "plain-difference-list");
       for (const alternative of field.alternatives) {
         list.append(make("li", "", sourceName([alternative.source_ref]) + ": " + (fieldValue({ value: alternative.value }) || "Không có giá trị cụ thể")));
       }
-      card.append(list);
+      details.append(list);
+      card.append(details);
     } else {
+      card.append(make("span", "evidence-state " + state.toLowerCase(), states[state]));
       const value = fieldValue(field);
       card.append(make("p", "evidence-value" + (value ? "" : " muted"), value || "Chưa có thông tin trong dữ liệu hiện tại."));
+      card.dataset.speechText = value;
     }
     const source = make("p", "evidence-source", "Nguồn: " + sourceName(field && field.source_refs));
-    if (field && field.observed_at) source.append(document.createTextNode(" · Ghi nhận " + dateLabel(field.observed_at)));
     if (Array.isArray(field?.source_refs) && field.source_refs.some((ref) => String(ref).startsWith("off:"))) {
       const link = document.createElement("a");
       link.href = "https://world.openfoodfacts.org/product/" + encodeURIComponent(gtin);
@@ -204,23 +560,42 @@
       link.textContent = "Xem bản ghi nguồn";
       source.append(document.createTextNode(" · "), link);
     }
+    const manufacturerRef = field?.source_refs?.find((ref) =>
+      String(ref).startsWith("curated:https://www.vinamilk.com.vn/")
+    );
+    if (manufacturerRef) {
+      const link = document.createElement("a");
+      link.href = String(manufacturerRef).slice("curated:".length);
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Xem trang Vinamilk";
+      source.append(document.createTextNode(" · "), link);
+    }
     card.append(source);
-    for (const warning of field?.warnings || []) if (warnings[warning]) card.append(make("p", "evidence-warning", warnings[warning]));
+    for (const warning of field?.warnings || []) {
+      if (warning !== "CONFLICTING_EVIDENCE" && warning !== "NO_EVIDENCE" && warnings[warning]) {
+        card.append(make("p", "evidence-warning", warnings[warning]));
+      }
+    }
     return card;
   }
 
   function renderLocalProduct(product, code) {
     const card = productCard;
     card.replaceChildren();
-    const title = product.fields?.name?.value;
-    card.append(make("p", "product-name", fieldValue({ value: title }) || "Bản xem nhãn trên thiết bị"));
+    const title = productNameField(product.fields);
+    card.append(make("p", "product-name", fieldValue(title) || "Bản xem nhãn trên thiết bị"));
     const meta = make("div", "product-meta");
     meta.append(make("span", "tag", "Mã " + code));
     meta.append(make("span", "tag", product.data_mode === "local_review_overlay" ? "B\u1ea3n xem c\u00f3 ghi ch\u00fa \u00b7 ch\u1ec9 tr\u00ean thi\u1ebft b\u1ecb" : "B\u1ea3n xem nh\u00e3n \u00b7 ch\u1ec9 tr\u00ean thi\u1ebft b\u1ecb"));
     card.append(meta);
-    card.append(make("p", "identity-note", "Đối chiếu với bao bì thực tế. Nội dung OCR là bản chép hỗ trợ, không phải xác nhận của nhà sản xuất."));
+    card.append(make("p", "identity-note", "Đối chiếu với bao bì thực tế. OCR hoặc văn bản nhập là bản chép hỗ trợ, không phải xác nhận của nhà sản xuất."));
     const list = make("div", "evidence-list");
-    for (const key of fields) list.append(renderEvidenceCard(key, product.fields[key] || { evidence_state: "UNKNOWN", source_refs: [], warnings: [] }, code));
+    for (const key of ["ingredients_text", "allergens", "may_contain_allergens", "nutrition", "quantity"]) {
+      const field = product.fields[key];
+      if (!field || field.evidence_state === "UNKNOWN" || !fieldValue(field)) continue;
+      list.append(renderEvidenceCard(key, field, code));
+    }
     card.append(list);
     const details = document.createElement("details");
     details.className = "source-details";
@@ -234,19 +609,58 @@
     card.append(make("p", "safety-reminder", "Hãy kiểm tra nhãn trên bao bì thực tế. Thông tin thiếu, OCR chưa xác minh hoặc xung đột không thể dùng để kết luận sản phẩm an toàn hay phù hợp với bạn."));
     window.LabelVoiceState = { product, gtin: code, localOnly: true, speechText: speechFor(product) };
     document.querySelector("#result-section").hidden = false;
-    document.querySelector("#speak-result").disabled = !("speechSynthesis" in window);
-    resultStatus.textContent = "Đã thêm nội dung OCR vào bản xem trên thiết bị. Nguồn hiện có được giữ lại; khác biệt được đánh dấu xung đột.";
+    document.querySelector("#speak-result").disabled = false;
+    const hasConflicts = Object.values(product.fields || {}).some((field) => field?.evidence_state === "CONFLICT");
+    resultStatus.textContent = "Đã cập nhật bản xem trên thiết bị. Văn bản mới vẫn chưa được xác minh."
+      + (hasConflicts ? " Các trường có dữ liệu khác nhau được giữ ở trạng thái xung đột." : " Dữ liệu nguồn hiện có được giữ nguyên.");
     localProducts.set(code, product);
     card.dataset.mode = product.data_mode;
     result.scrollIntoView({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   }
 
   function speechFor(product) {
-    return ["name", "ingredients_text", "allergens", "may_contain_allergens", "nutrition"].map((key) => {
-      const field = product.fields?.[key] || {};
-      const state = states[field.evidence_state] || states.UNKNOWN;
-      return (labels[key] || key) + ". " + state + ". " + (fieldValue(field) || "Chưa có thông tin.");
-    }).join(". ") + ". Hãy kiểm tra bao bì thực tế.";
+    const title = fieldValue(productNameField(product.fields));
+    const parts = title ? [title] : [];
+    for (const key of ["ingredients_text", "quantity", "allergens", "may_contain_allergens", "nutrition"]) {
+      const field = product.fields?.[key];
+      if (!field || field.evidence_state === "UNKNOWN") continue;
+      const alternative = field.evidence_state === "CONFLICT"
+        ? field.alternatives?.find((entry) => String(entry.source_ref).startsWith("curated:https://www.vinamilk.com.vn/"))
+          || field.alternatives?.find((entry) => entry.value)
+        : null;
+      const value = fieldValue({ value: alternative?.value ?? field.value });
+      if (!value) continue;
+      if (key === "nutrition" && field.value && typeof field.value === "object") {
+        const nutrients = [
+          ["energy-kcal", "Năng lượng", "kcal"],
+          ["proteins", "chất đạm", "g"],
+          ["fat", "chất béo", "g"],
+          ["carbohydrates", "chất bột đường", "g"],
+          ["salt", "muối", "g"],
+        ];
+        const rows = nutrients.map(([nutrient, label, unit]) => {
+          const amount = field.value[`${nutrient}_100g`] ?? field.value[`${nutrient}_100ml`] ?? field.value[nutrient];
+          return amount === undefined ? "" : `${label} ${amount} ${field.value[`${nutrient}_unit`] || unit}`;
+        }).filter(Boolean);
+        if (rows.length) {
+          const basis = field.value["energy-kcal_100ml"] !== undefined ? "trên 100 mililít" : "trên 100 gam";
+          parts.push(`Dinh dưỡng: ${rows.join("; ")} ${basis}.`);
+        }
+        continue;
+      }
+      if (key === "ingredients_text" && alternative && /sữa/i.test(value) && /natri\s+selenit/i.test(value)) {
+        const percent = (value.match(/\((\d+(?:[,.]\d+)?)\s*%\)/)?.[1] || value.match(/(\d+(?:[,.]\d+)?)\s*%/)?.[1])?.replace(".", ",");
+        const milkAmount = percent ? `sữa tươi chiếm ${percent}%` : "sữa tươi";
+        parts.push(`Theo Vinamilk, thành phần chính là ${milkAmount}; có chất ổn định, vitamin A và D3, cùng selen.`);
+        continue;
+      }
+      parts.push(`${labels[key] || key}: ${value}.`);
+    }
+    if (Object.values(product.fields || {}).some((field) => field?.evidence_state === "CONFLICT")) {
+      parts.push("Một số nguồn ghi khác nhau. Hãy đối chiếu nhãn trên hộp.");
+    }
+    parts.push("Nếu bạn bị dị ứng, hãy kiểm tra nhãn trên hộp.");
+    return parts.join(". ");
   }
 
   function addOcrEvidence(prior, key, value, sourceRef, timestamp, verificationWarning) {
@@ -319,7 +733,13 @@
     workspace.hidden = false;
     imageButton.setAttribute("aria-expanded", "true");
     manualTextButton.setAttribute("aria-expanded", "true");
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = null;
+    preview.removeAttribute("src");
+    preview.hidden = true;
+    workspace.classList.add("manual-only");
     ocrText.value = "";
+    renderOcrWatchPreview();
     ocrConfirm.checked = false;
     updateApply();
     if (!file.type.startsWith("image/")) {
@@ -331,12 +751,14 @@
       imageInput.value = "";
       return;
     }
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
     imageUrl = URL.createObjectURL(file);
     preview.src = imageUrl;
+    preview.hidden = false;
+    workspace.classList.remove("manual-only");
     ocrBusy = true;
     workspace.setAttribute("aria-busy", "true");
     imageButton.disabled = true;
+    manualTextButton.disabled = true;
     clearOcr.disabled = true;
     updateApply();
     ocrStatus.textContent = "Ảnh vẫn ở trên thiết bị này. Đang chuẩn bị bộ đọc tiếng Việt…";
@@ -344,6 +766,7 @@
       const worker = await getWorker();
       const answer = await worker.recognize(file);
       ocrText.value = (answer?.data?.text || "").trim();
+      renderOcrWatchPreview();
       ocrConfirm.checked = false;
       updateApply();
       ocrStatus.textContent = ocrText.value
@@ -356,6 +779,7 @@
       ocrBusy = false;
       workspace.removeAttribute("aria-busy");
       imageButton.disabled = false;
+      manualTextButton.disabled = false;
       clearOcr.disabled = false;
       updateApply();
     }
@@ -369,8 +793,11 @@
     if (imageUrl) URL.revokeObjectURL(imageUrl);
     imageUrl = null;
     preview.removeAttribute("src");
+    preview.hidden = true;
+    workspace.classList.remove("manual-only");
     imageInput.value = "";
     ocrText.value = "";
+    renderOcrWatchPreview();
     ocrConfirm.checked = false;
     workspace.hidden = true;
     workspace.removeAttribute("aria-busy");
@@ -413,8 +840,18 @@
 
   imageButton.addEventListener("click", () => imageInput.click());
   manualTextButton.addEventListener("click", () => {
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = null;
+    imageInput.value = "";
+    preview.removeAttribute("src");
+    preview.hidden = true;
     workspace.hidden = false;
-    ocrStatus.textContent = "Nh?p ho?c d?n n?i dung t? nh?n, r?i ??i chi?u tr?c ti?p v?i bao b? tr??c khi th?m.";
+    workspace.classList.add("manual-only");
+    imageButton.setAttribute("aria-expanded", "true");
+    manualTextButton.setAttribute("aria-expanded", "true");
+    ocrConfirm.checked = false;
+    updateApply();
+    ocrStatus.textContent = "Nhập hoặc dán nội dung từ nhãn, rồi đối chiếu trực tiếp với bao bì trước khi thêm.";
     ocrText.focus();
   });
   imageInput.addEventListener("change", () => recognize(imageInput.files?.[0]));
@@ -458,7 +895,7 @@
     for (const [entry, letter] of [[a, "A"], [b, "B"]]) {
       const item = make("div", "compare-product-head");
       item.append(make("span", "compare-product-label", "Sản phẩm " + letter));
-      item.append(make("p", "compare-product-name", entry.product ? (fieldValue(entry.product.fields?.name) || "Tên sản phẩm chưa có") : "Chưa có bản ghi nguồn"));
+      item.append(make("p", "compare-product-name", entry.product ? (fieldValue(productNameField(entry.product.fields)) || "Tên sản phẩm chưa có") : "Chưa có bản ghi nguồn"));
       item.append(make("span", "tag", "Mã " + entry.code));
       item.append(make("p", "compare-source-label", entry.product ? (entry.product.data_mode === "local_ocr" || entry.product.local_only ? "Bản xem trên thiết bị" : (entry.product.data_mode === "open_food_facts" ? "Open Food Facts" : "Bản ghi thử nghiệm")) : entry.message));
       header.append(item);
@@ -564,36 +1001,29 @@
     readingButton.setAttribute("aria-pressed", String(active));
     readingButton.textContent = active ? "Tắt chữ lớn" : "Chế độ chữ lớn";
     document.body.classList.toggle("reading-mode", active);
-    if (active) resultStatus.textContent = "Đã bật chữ lớn. Nút nghe riêng xuất hiện trong từng mục.";
+    if (active) resultStatus.textContent = "Đã bật chữ lớn. Bạn có thể nghe riêng từng mục.";
   });
 
-  function speak(text) {
-    if (!("speechSynthesis" in window) || !text) return;
-    const voice = speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith("vi"));
-    if (!voice) {
-      resultStatus.textContent = "Trình duyệt chưa cung cấp giọng tiếng Việt. Hãy cài giọng vi-VN trên thiết bị.";
-      return;
-    }
-    speechSynthesis.cancel();
-    speech = new SpeechSynthesisUtterance(text);
-    speech.lang = "vi-VN";
-    speech.voice = voice;
-    speech.onstart = () => { stopSpeechButton.hidden = false; };
-    speech.onend = () => { stopSpeechButton.hidden = true; };
-    speech.onerror = () => { stopSpeechButton.hidden = true; };
-    speechSynthesis.speak(speech);
-  }
-
   function addReadButtons() {
-    if (!("speechSynthesis" in window)) return;
     for (const card of productCard.querySelectorAll(".evidence-item")) {
       if (card.querySelector(".feature-speak")) continue;
-      const button = make("button", "feature-speak", "Nghe mục này");
+      const key = card.dataset.field || "";
+      const buttonLabel = {
+        ingredients_text: "Nghe thành phần",
+        nutrition: "Nghe dinh dưỡng",
+        quantity: "Nghe dung tích",
+        allergens: "Nghe dị nguyên",
+        may_contain_allergens: "Nghe cảnh báo",
+      }[key] || "Nghe mục này";
+      const button = make("button", "feature-speak", buttonLabel);
       button.type = "button";
+      button.dataset.field = key;
       button.addEventListener("click", () => {
-        const readable = card.cloneNode(true);
-        readable.querySelectorAll("button").forEach((item) => item.remove());
-        speak(readable.innerText);
+        const title = card.querySelector("h3")?.textContent || "Thông tin sản phẩm";
+        const value = card.dataset.speechText
+          || card.querySelector(".evidence-value")?.textContent
+          || "Chưa có thông tin trong dữ liệu hiện tại.";
+        window.LabelVoiceSpeech?.speak([title, value].filter(Boolean).join(". "));
       });
       card.append(button);
     }
@@ -602,11 +1032,4 @@
   const productObserver = new MutationObserver(addReadButtons);
   productObserver.observe(productCard, { childList: true, subtree: true });
   addReadButtons();
-
-  stopSpeechButton.addEventListener("click", () => {
-    window.speechSynthesis?.cancel();
-    stopSpeechButton.hidden = true;
-  });
-
-  window.addEventListener("pagehide", () => window.speechSynthesis?.cancel());
 })();

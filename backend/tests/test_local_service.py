@@ -180,7 +180,7 @@ class LocalHTTPTests(unittest.TestCase):
 
     def test_website_assets_are_served_with_security_headers(self):
         for path, marker, content_type in (
-            ("/", "Đọc nhãn thực phẩm", "text/html"),
+            ("/", "LabelVoice — Đọc nhãn, hiểu rõ từng nguồn", "text/html"),
             ("/styles.css", ".lookup-panel", "text/css"),
             ("/app.js", "BarcodeDetector", "text/javascript"),
         ):
@@ -235,7 +235,7 @@ class LocalHTTPTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as raised:
             urlopen(request, timeout=2)
         self.assertEqual(405, raised.exception.code)
-        self.assertEqual("GET, HEAD", raised.exception.headers["Allow"])
+        self.assertEqual("GET, HEAD, POST", raised.exception.headers["Allow"])
 
     def test_head_health_has_no_body_and_readable_status(self):
         request = Request(self.base + "/v1/health", method="HEAD")
