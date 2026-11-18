@@ -329,7 +329,8 @@ body.reading-mode .button, body.reading-mode input, body.reading-mode select, bo
 .result-actions #speech-audio { width: min(100%, 320px); min-height: 44px; }
 .identity-note { margin: 0; padding: 12px 14px; border-left: 3px solid #d49a35; border-radius: 0 9px 9px 0; background: #fff8e9; color: #544a37; font-size: 12px; line-height: 1.6; }
 .source-details { padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px; background: #f8faf7; }
-.source-details summary { min-height: 24px; color: var(--green-dark); font-size: 13px; font-weight: 700; cursor: pointer; }
+.source-details summary { display: flex; min-height: 44px; align-items: center; color: var(--green-dark); font-size: 14px; font-weight: 700; cursor: pointer; }
+.source-details > summary:focus-visible { outline: 3px solid #9bc9ad; outline-offset: 3px; border-radius: 4px; }
 .source-info { margin-top: 11px; color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .source-info p { margin: 5px 0; }
 .local-only-note { color: var(--green-dark); font-weight: 650; }
