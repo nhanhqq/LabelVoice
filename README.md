@@ -125,8 +125,10 @@ The HTTP API throttle and DynamoDB daily cap are controls, not a hard billing
 ceiling. The daily lookup cap covers only valid product requests; it does not cap
 health or static asset requests. The trial does not set Lambda reserved concurrency.
 
-Prerequisites are AWS CLI v2, Node.js 22 or newer, `jq`, `curl`, and headless
-Chromium. Install CDK
+Prerequisites are AWS CLI v2, Python 3 (or the Windows `py` launcher), Node.js 22
+or newer, `jq`, `curl`, and headless Chromium. On Windows, run the script from
+Git Bash; `aws_trial.sh` supports the Python launcher when `python3` is not on
+Git Bash's `PATH`. Install CDK
 dependencies once with `cd infra/cdk && npm ci`. Copy `.env.example` to `.env`,
 set `AWS_PROFILE` to an authenticated local profile and `LV_AWS_REGION` to the
 target region, then load those variables with `set -a; source .env; set +a`.

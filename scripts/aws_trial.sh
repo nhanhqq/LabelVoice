@@ -11,6 +11,12 @@ if [[ -n "${LV_NODE_DIR:-}" ]]; then
   export PATH="$LV_NODE_DIR:$PATH"
 fi
 NODE_BIN="$(command -v node || true)"
+PYTHON_BIN="$(command -v python3 || true)"
+PYTHON_ARGS=()
+if [[ -z "$PYTHON_BIN" ]] && command -v py >/dev/null 2>&1; then
+  PYTHON_BIN="$(command -v py)"
+  PYTHON_ARGS=(-3)
+fi
 TMP_DIR=""
 CHANGE_SET_ID=""
 DEPLOY_STARTED="false"
@@ -104,6 +110,10 @@ cleanup() {
 }
 
 require_tools() {
+  if [[ -z "$PYTHON_BIN" ]]; then
+    echo "Python 3 is required (python3 or the Windows py launcher)." >&2
+    exit 2
+  fi
   if [[ -z "$NODE_BIN" ]]; then
     echo "Node.js 22+ is required to synthesize the CDK template." >&2
     exit 2
@@ -148,7 +158,7 @@ deploy_trial() {
   fi
 
   TMP_DIR="$(mktemp -d)"
-  bucket_suffix="$(python3 -c 'import secrets; print(secrets.token_hex(6))')"
+  bucket_suffix="$("$PYTHON_BIN" "${PYTHON_ARGS[@]}" -c 'import secrets; print(secrets.token_hex(6))')"
   STAGING_BUCKET="labelvoice-trial-${account}-${bucket_suffix}"
   if [[ "$REGION" == "us-east-1" ]]; then
     "${AWS_CLI[@]}" s3api create-bucket --bucket "$STAGING_BUCKET" >/dev/null
@@ -160,7 +170,7 @@ deploy_trial() {
     --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true >/dev/null
   "${AWS_CLI[@]}" s3api put-bucket-encryption --bucket "$STAGING_BUCKET" \
     --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}' >/dev/null
-  python3 - "$ROOT_DIR" "$TMP_DIR/$ASSET_KEY" <<'PY'
+  "$PYTHON_BIN" "${PYTHON_ARGS[@]}" - "$ROOT_DIR" "$TMP_DIR/$ASSET_KEY" <<'PY'
 from pathlib import Path
 import sys
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -240,7 +250,7 @@ PY
   fi
   PHONE_TEST_URL="$api_url"
 
-  python3 - "$ROOT_DIR" >"$TMP_DIR/item.json" <<'PY'
+  "$PYTHON_BIN" "${PYTHON_ARGS[@]}" - "$ROOT_DIR" >"$TMP_DIR/item.json" <<'PY'
 import json
 import sys
 
