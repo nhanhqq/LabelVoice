@@ -13,13 +13,13 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/icons/labelvoice-192.png">
     <title>LabelVoice — Đọc nhãn, hiểu rõ từng nguồn</title>
-    <link rel="stylesheet" href="/styles.css?v=20261118-mobile-pwa-v4">
+    <link rel="stylesheet" href="/styles.css?v=20261118-mobile-pwa-v5">
     <script src="/vendor/tesseract/tesseract.min.js" defer></script>
     <script src="/vendor/zxing/zxing.min.js" defer></script>
-    <script src="/speech.js?v=20261118-mobile-pwa-v4" defer></script>
-    <script src="/app.js?v=20261118-mobile-pwa-v4" defer></script>
-    <script src="/features.js?v=20261118-mobile-pwa-v4" defer></script>
-    <script src="/pwa.js?v=20261118-mobile-pwa-v4" defer></script>
+    <script src="/speech.js?v=20261118-mobile-pwa-v5" defer></script>
+    <script src="/app.js?v=20261118-mobile-pwa-v5" defer></script>
+    <script src="/features.js?v=20261118-mobile-pwa-v5" defer></script>
+    <script src="/pwa.js?v=20261118-mobile-pwa-v5" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Bỏ qua phần đầu trang</a>
@@ -183,7 +183,7 @@
             <button id="choose-label-image" class="button button-secondary tool-action" type="button" aria-expanded="false" aria-controls="ocr-workspace">Chụp hoặc chọn ảnh nhãn</button>
             <button id="enter-manual-text" class="text-button" type="button" aria-expanded="false" aria-controls="ocr-workspace">Tự nhập chữ cần nghe</button>
             <input id="label-image" class="visually-hidden" type="file" accept="image/*" capture="environment" tabindex="-1" aria-label="Chọn hoặc chụp ảnh nhãn thực phẩm">
-            <p class="privacy-note">Ảnh và nội dung OCR không được gửi lên máy chủ. Chọn ảnh rõ, đủ sáng và không bị nghiêng để dễ đọc hơn.</p>
+            <p class="privacy-note">Ảnh và nội dung OCR không được gửi lên máy chủ. Chụp sát phần chữ, giữ máy chắc và tránh ảnh bị lóa.</p>
             <div id="ocr-workspace" class="ocr-workspace" hidden>
               <p id="ocr-status" class="ocr-status" role="status" aria-live="polite"></p>
               <div class="ocr-preview-wrap">
