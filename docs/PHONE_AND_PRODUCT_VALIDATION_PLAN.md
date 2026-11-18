@@ -38,6 +38,24 @@ repository file sizes, not measured network transfer sizes, decoded-image memory
 peak OCR memory, or a phone-performance result. Image decoding and Tesseract's
 internal buffers still need measurement on physical devices.
 
+## Local desktop observation of the supplied label photo
+
+On 18 November 2026, I opened the supplied La Vie bottle photo in the local app
+using Microsoft Edge 157.0.4341.60 on Windows. The JPEG is 2560 × 1180 pixels and
+412,551 bytes. In text-reading mode, whole-image OCR took about 8.1 seconds and
+returned confidence 42%. Selecting the ingredient/information panel for a second,
+warm-worker pass took about 5.1 seconds and returned confidence 54%. Both results
+remained below the app's 70% usable-text threshold; the recognized text stayed in
+the review draft and was not automatically read aloud or added to product data.
+
+This is evidence that the current app correctly avoids presenting this difficult
+curved, reflective, slightly blurred photo as reliable text. It is also evidence
+that crop-and-retry alone did not make this sample usable. It is a single desktop
+observation, not a phone CPU/memory/battery measurement, a benchmark across cameras,
+or evidence that Tesseract works acceptably on mobile. Keep the photo out of source
+control; repeat the same task on named low-end Android and iPhone devices and record
+both accuracy and latency before claiming phone readiness.
+
 ## Observed tasks
 
 1. Install/open LabelVoice from the home screen and enable large text.
