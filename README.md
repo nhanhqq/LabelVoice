@@ -110,6 +110,16 @@ set against a reviewed resource allowlist, checks the page/assets/API, runs a
 Chromium interaction smoke test, then deletes the stack and staging bucket even if
 a smoke check fails. It does not bootstrap CDK or leave a hosting bucket behind.
 
+For a physical phone check, run `scripts/aws_trial.sh phone` from an interactive
+terminal instead. It performs the same synthetic-data smoke checks, prints the
+temporary HTTPS URL, and keeps the stack and staging bucket alive until you press
+Enter (Ctrl+C also starts cleanup). Open that URL on the phone to try camera/OCR
+and PWA installation. The phone action creates billable AWS resources; charges may
+accrue while the site is open, and cleanup cannot reverse charges already incurred.
+Use synthetic data only. Do not use this trial for real product records or personal
+label photos. The ordinary `trial` action still tears down immediately after smoke
+checks and is not suitable for a hands-on phone session.
+
 The HTTP API throttle and DynamoDB daily cap are controls, not a hard billing
 ceiling. The daily lookup cap covers only valid product requests; it does not cap
 health or static asset requests. The trial does not set Lambda reserved concurrency.
@@ -118,9 +128,10 @@ Prerequisites are AWS CLI v2, Node.js 22 or newer, `jq`, `curl`, and headless
 Chromium. Install CDK
 dependencies once with `cd infra/cdk && npm ci`. Copy `.env.example` to `.env`,
 set `AWS_PROFILE` to an authenticated local profile and `LV_AWS_REGION` to the
-target region, then run `set -a; source .env; set +a` and
-`scripts/aws_trial.sh trial`. If Node.js is not on `PATH`, set `LV_NODE_DIR` to
-its `bin` directory. `.env`
+target region, then load those variables with `set -a; source .env; set +a`.
+Choose `scripts/aws_trial.sh trial` for the short smoke test or
+`scripts/aws_trial.sh phone` to keep the temporary HTTPS site open for a phone
+session. If Node.js is not on `PATH`, set `LV_NODE_DIR` to its `bin` directory. `.env`
 must contain profile and region names only; never put access keys or secret keys
 in it. The stack template is account-portable and re-synthesizes against the
 selected profile's account. Usage charges can still occur during the short test;

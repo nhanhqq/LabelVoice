@@ -18,6 +18,7 @@ TABLE_NAME=""
 SMOKE_FAILED="false"
 STAGING_BUCKET=""
 ASSET_KEY="labelvoice-trial-lambda.zip"
+PHONE_TEST_URL=""
 
 if [[ -z "$AWS_BIN" ]]; then
   echo "AWS CLI is required." >&2
@@ -237,6 +238,7 @@ PY
     echo "CloudFormation completed without the expected API and table outputs." >&2
     exit 2
   fi
+  PHONE_TEST_URL="$api_url"
 
   python3 - "$ROOT_DIR" >"$TMP_DIR/item.json" <<'PY'
 import json
@@ -296,6 +298,16 @@ case "$ACTION" in
     trap cleanup EXIT
     deploy_trial
     ;;
+  phone)
+    if [[ ! -t 0 ]]; then
+      echo "The phone action needs an interactive terminal so the temporary site stays online until you finish." >&2
+      exit 2
+    fi
+    trap cleanup EXIT
+    deploy_trial
+    printf '\nTemporary HTTPS phone test is ready. Open this URL on your phone:\n%s\n' "$PHONE_TEST_URL"
+    read -r -p 'Press Enter after testing to delete the temporary AWS resources...' _
+    ;;
   destroy)
     destroy_stack
     echo "CloudFormation stack $STACK_NAME is deleted."
@@ -304,7 +316,7 @@ case "$ACTION" in
     stack_status
     ;;
   *)
-    echo "Usage: $0 [trial|destroy|status]" >&2
+    echo "Usage: $0 [trial|phone|destroy|status]" >&2
     exit 2
     ;;
 esac
