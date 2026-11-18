@@ -633,7 +633,7 @@
     })
     .then((health) => {
       window.LabelVoiceSpeech?.configure({ cloudEnabled: health.speech_cloud_enabled === true });
-      setConnection(true, "API sẵn sàng");
+      setConnection(true, "Máy chủ phản hồi");
     })
-    .catch(() => setConnection(false, "API chưa kết nối"));
+    .catch(() => setConnection(false, "Chưa kết nối máy chủ"));
 })();
