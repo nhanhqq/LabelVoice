@@ -306,7 +306,11 @@ case "$ACTION" in
     trap cleanup EXIT
     deploy_trial
     printf '\nTemporary HTTPS phone test is ready. Open this URL on your phone:\n%s\n' "$PHONE_TEST_URL"
-    read -r -p 'Press Enter after testing to delete the temporary AWS resources...' _
+    if read -r -t 1800 -p 'Press Enter when finished; the trial auto-cleans after 30 minutes...' _; then
+      :
+    else
+      echo "The 30-minute phone trial window ended; cleaning up temporary AWS resources."
+    fi
     ;;
   destroy)
     destroy_stack

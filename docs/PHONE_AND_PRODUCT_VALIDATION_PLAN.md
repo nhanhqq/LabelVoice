@@ -13,11 +13,11 @@ installation also require a secure origin. To use the prepared AWS trial, config
 an authenticated `AWS_PROFILE` and region as described in the README, then run
 `scripts/aws_trial.sh phone` from an interactive terminal. After its smoke checks,
 it prints an HTTPS URL; open it on the phone and test the site while that terminal
-remains open. Press Enter (or Ctrl+C) there when finished to delete the temporary
-stack and staging bucket. This creates billable AWS resources while running; use
-synthetic test data only. Do not expose the loopback-only development server
-directly to the LAN. Install from the phone browser after the manifest and service
-worker have loaded.
+remains open. Press Enter or Ctrl+C there when finished; an automatic 30-minute
+timeout also starts deletion of the temporary stack and staging bucket. This
+creates billable AWS resources while running; use synthetic test data only. Do not
+expose the loopback-only development server directly to the LAN. Install from the
+phone browser after the manifest and service worker have loaded.
 
 ## Devices and environment to record
 

@@ -113,9 +113,10 @@ a smoke check fails. It does not bootstrap CDK or leave a hosting bucket behind.
 For a physical phone check, run `scripts/aws_trial.sh phone` from an interactive
 terminal instead. It performs the same synthetic-data smoke checks, prints the
 temporary HTTPS URL, and keeps the stack and staging bucket alive until you press
-Enter (Ctrl+C also starts cleanup). Open that URL on the phone to try camera/OCR
-and PWA installation. The phone action creates billable AWS resources; charges may
-accrue while the site is open, and cleanup cannot reverse charges already incurred.
+Enter, press Ctrl+C, or the 30-minute session timeout starts cleanup. Open that URL
+on the phone to try camera/OCR and PWA installation. The phone action creates
+billable AWS resources; charges may accrue while the site is open, and cleanup
+cannot reverse charges already incurred.
 Use synthetic data only. Do not use this trial for real product records or personal
 label photos. The ordinary `trial` action still tears down immediately after smoke
 checks and is not suitable for a hands-on phone session.
