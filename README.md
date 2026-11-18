@@ -48,6 +48,22 @@ PYTHONPATH=src python3 -m labelvoice.server
 Open `http://127.0.0.1:8080/`. The API health check is at
 `http://127.0.0.1:8080/v1/health`.
 
+## Temporary phone preview on Render
+
+To inspect the PWA on a phone without deploying AWS resources, create a Render
+Blueprint from this repository and select the Free plan. The root `render.yaml`
+starts the existing Python site/API on Render's assigned port and serves only the
+synthetic demo catalogue. Public-demo mode refuses to start if Open Food Facts or
+Google Cloud TTS is enabled. Open the resulting HTTPS URL on the phone; camera
+scanning and OCR run in the browser, while speech uses the device voice. The URL is
+public, so do not enter personal data. Free Render services can sleep when idle and
+may take about a minute to wake; see [Render's free-service limits](https://render.com/docs/free).
+
+This preview is for UI and device-flow feedback, not production or user research.
+It creates no AWS resources and does not look up real products. Render deploys the
+public GitHub repository as a web service and runs the checked-in `render.yaml`;
+see [Render Blueprints](https://render.com/docs/infrastructure-as-code).
+
 The only product record is synthetic test data at GTIN `000000000000`; it is not a
 real product and has no ingredient, allergen, or nutrition evidence. The website
 labels it as a test fixture and never interprets missing data as absence.

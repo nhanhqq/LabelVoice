@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: labelvoice-preview
+    runtime: python
+    plan: free
+    buildCommand: python -m compileall -q backend/src/labelvoice
+    startCommand: python -m labelvoice.server
+    healthCheckPath: /v1/health
+    envVars:
+      - key: PYTHONPATH
+        value: backend/src
+      - key: LABELVOICE_HOST
+        value: 0.0.0.0
+      - key: LABELVOICE_PUBLIC_DEMO
+        value: "true"

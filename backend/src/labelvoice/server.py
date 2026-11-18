@@ -200,13 +200,18 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     host = os.environ.get("LABELVOICE_HOST", "127.0.0.1")
-    port = int(os.environ.get("LABELVOICE_PORT", "8080"))
+    port = int(os.environ.get("PORT", os.environ.get("LABELVOICE_PORT", "8080")))
+    public_demo = os.environ.get("LABELVOICE_PUBLIC_DEMO", "false").strip().lower() == "true"
     if host not in {"127.0.0.1", "localhost"}:
-        raise SystemExit("Local demo only: LABELVOICE_HOST must be loopback")
+        if not public_demo or host != "0.0.0.0":
+            raise SystemExit("External binding requires LABELVOICE_PUBLIC_DEMO=true and LABELVOICE_HOST=0.0.0.0")
     try:
         Handler.off_client = OpenFoodFactsClient(OFFConfig.from_env())
     except ValueError as error:
         raise SystemExit(str(error)) from error
+    cloud_speech_enabled = os.environ.get("LABELVOICE_GOOGLE_TTS_ENABLED", "false").strip().lower() == "true"
+    if public_demo and (Handler.off_client.enabled or cloud_speech_enabled):
+        raise SystemExit("Public demo only supports synthetic fixtures with Open Food Facts and cloud speech disabled")
     server = ThreadingHTTPServer((host, port), Handler)
     mode = "fixtures + opt-in OFF" if Handler.off_client.enabled else "synthetic fixtures only"
     print(f"LabelVoice local demo listening on http://{host}:{port} ({mode})", flush=True)
