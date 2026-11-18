@@ -1,13 +1,14 @@
 # LabelVoice web scope
 
-This document is the active product scope. It supersedes mobile-app requirements in
-the older master plan.
+This document is the active product scope. It supersedes native mobile-app
+requirements in the older master plan. The web client is now installable as a PWA.
 
 ## Product
 
 LabelVoice is a Vietnamese, responsive website for reading and understanding
-packaged-food label information. There is no native app, installable PWA, app-store
-release, or Android build in scope.
+packaged-food label information. The supported client is an installable, responsive
+PWA; native app-store releases and Android/iOS packages remain outside the current
+scope.
 
 The website provides:
 
@@ -34,6 +35,13 @@ The website provides:
   displayed field values, evidence states, source names, and a clear data limitation.
 - On-device Vietnamese OCR from a user-selected label photo. OCR remains unverified,
   can be corrected before display, and never replaces original evidence or goes to the API.
+- Installable PWA with a mobile home-screen manifest and a service worker that caches
+  only the app shell and same-origin OCR assets. Product responses, health responses,
+  selected images, and speech requests remain network-only.
+- When cloud speech is not configured, read selected text with the device voice
+  without sending that text to the server. When enabled, disclose that selected
+  speech text (including OCR text if read aloud) is sent through LabelVoice to Google;
+  the source photo stays on the device.
 - No account requirement for the local demonstration and no camera/audio upload.
 
 ## Data and safety
@@ -67,7 +75,11 @@ bounded request controls, and be deleted after verification.
 10. Export contains field evidence state/source and a limitation statement, and is
     created locally only after the user activates the download.
 11. At narrow and wide widths the page remains readable without horizontal scroll.
-12. Local smoke and unit checks pass; the short AWS smoke deployment is deleted and
+12. The installed PWA can reopen the cached shell and previously loaded OCR resources
+    offline; lookup clearly reports that a network connection is required.
+13. With cloud speech disabled, read-aloud uses the device voice without a POST to
+    `/v1/speech`; with cloud speech enabled, the disclosure is visible before reading.
+14. Local smoke and unit checks pass; the short AWS smoke deployment is deleted and
     account resources are checked after teardown.
 
 Production readiness also requires real, licensed product data, a deployed domain,

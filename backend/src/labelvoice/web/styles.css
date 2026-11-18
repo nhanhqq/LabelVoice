@@ -227,6 +227,25 @@ input[aria-invalid="true"]:focus-visible { outline-color: #e9b9b6; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+.topbar, main, .footer { scroll-margin-top: env(safe-area-inset-top, 0px); }
+.topbar-inner { min-height: 70px; height: auto; padding-block: max(8px, env(safe-area-inset-top, 0px)); }
+.install-app { min-height: 44px; padding-inline: 13px; white-space: nowrap; }
+.install-help { width: min(1180px, calc(100% - 32px)); margin: 8px auto 0; padding: 0 12px; color: var(--ink-soft); }
+.install-help[hidden] { display: none; }
+.install-help > summary { min-height: 44px; padding: 12px 0; color: var(--green-dark); font-weight: 700; cursor: pointer; }
+.install-help p { margin: 8px 0; font-size: 16px; line-height: 1.55; }
+body.reading-mode .install-help > summary { min-height: 48px; font-size: 18px; }
+@media (max-width: 620px) {
+  .topbar, main, .footer { width: min(100% - 28px, 1180px); }
+  .topbar-inner { min-height: 62px; gap: 8px; }
+  .site-label { display: none; }
+  .brand-name { font-size: 19px; }
+  .brand-mark { width: 40px; height: 40px; flex-basis: 40px; }
+  .install-app { min-height: 44px; padding-inline: 11px; font-size: 14px; }
+  .install-help { width: calc(100% - 28px); }
+  .hero { padding-top: 20px; }
+}
 .tools-section { padding: 9px 0 28px; }
 .tools-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 17px; }
 .tools-heading h2 { font-size: clamp(23px, 2.7vw, 30px); }
@@ -306,7 +325,7 @@ button:disabled { cursor: not-allowed; opacity: .62; transform: none !important;
 .photo-crop-box { position: absolute; border: 3px solid #ffcc40; background: rgb(255 204 64 / 15%); pointer-events: none; }
 body.reading-mode .intro, body.reading-mode .field-help, body.reading-mode .tool-description, body.reading-mode .field-label { font-size: 20px; line-height: 1.7; }
 body.reading-mode .button, body.reading-mode input, body.reading-mode select, body.reading-mode textarea { font-size: 20px; min-height: 54px; }
-.speech-privacy-note { max-width: 800px; margin: 0 0 15px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.speech-privacy-note { max-width: 800px; margin: 0 0 15px; color: var(--ink-soft); font-size: 14px; line-height: 1.6; }
 .result-actions #speech-audio { width: min(100%, 320px); min-height: 44px; }
 .identity-note { margin: 0; padding: 12px 14px; border-left: 3px solid #d49a35; border-radius: 0 9px 9px 0; background: #fff8e9; color: #544a37; font-size: 12px; line-height: 1.6; }
 .source-details { padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px; background: #f8faf7; }

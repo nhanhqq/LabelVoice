@@ -54,7 +54,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/v1/health":
             mode = "local-fixtures+off" if self.off_client.enabled else "local-fixtures"
-            self._send(200, {"status": "ok", "version": __version__, "mode": mode})
+            self._send(200, {
+                "status": "ok", "version": __version__, "mode": mode,
+                "speech_cloud_enabled": os.environ.get("LABELVOICE_GOOGLE_TTS_ENABLED", "false").strip().lower() == "true",
+            })
             return
         prefix = "/v1/products/"
         if not path.startswith(prefix):
@@ -112,7 +115,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", f"{content_type}{charset}")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-cache" if filename == "index.html" else "public, max-age=300")
+        self.send_header("Cache-Control", "no-cache" if filename in {"index.html", "sw.js", "manifest.webmanifest"} else "public, max-age=300")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'")
         self.send_header("Referrer-Policy", "no-referrer")

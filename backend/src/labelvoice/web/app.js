@@ -631,6 +631,9 @@
       if (!response.ok) throw new Error("API unavailable");
       return response.json();
     })
-    .then(() => setConnection(true, "API sẵn sàng"))
+    .then((health) => {
+      window.LabelVoiceSpeech?.configure({ cloudEnabled: health.speech_cloud_enabled === true });
+      setConnection(true, "API sẵn sàng");
+    })
     .catch(() => setConnection(false, "API chưa kết nối"));
 })();

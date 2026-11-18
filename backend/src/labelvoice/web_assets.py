@@ -7,6 +7,12 @@ ASSETS = {
     "/": "index.html", "/index.html": "index.html",
     "/styles.css": "styles.css", "/app.js": "app.js",
     "/features.js": "features.js", "/speech.js": "speech.js",
+    "/pwa.js": "pwa.js", "/sw.js": "sw.js",
+    "/manifest.webmanifest": "manifest.webmanifest",
+    "/icons/labelvoice.svg": "icons/labelvoice.svg",
+    "/icons/labelvoice-192.png": "icons/labelvoice-192.png",
+    "/icons/labelvoice-512.png": "icons/labelvoice-512.png",
+    "/icons/labelvoice-maskable-512.png": "icons/labelvoice-maskable-512.png",
     **{f"/{name}": name for name in (
         "vendor/zxing/zxing.min.js", "vendor/zxing/LICENSE",
         "vendor/THIRD_PARTY_NOTICES.md", "vendor/tesseract/LICENSE.md",
@@ -26,6 +32,12 @@ CSP = (
 
 
 def content_type(filename):
+    if filename.endswith(".webmanifest"):
+        return "application/manifest+json"
+    if filename.endswith(".svg"):
+        return "image/svg+xml"
+    if filename.endswith(".png"):
+        return "image/png"
     if filename.endswith(".html"):
         return "text/html; charset=utf-8"
     if filename.endswith(".css"):

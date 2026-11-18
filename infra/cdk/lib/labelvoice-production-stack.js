@@ -116,12 +116,15 @@ class LabelVoiceProductionStack extends cdk.Stack {
         reservedConcurrentExecutions: concurrency, logGroup, role, environment,
       });
     };
-    const site = makeHandler('SiteHandler', 'LabelVoiceSiteHandler',
-      'labelvoice.aws_site_handler.handler', 5, 8, { APP_MODE: 'aws-production' });
     const speechSecretArn = (process.env.LABELVOICE_GOOGLE_TTS_SECRET_ARN || '').trim();
     if (speechSecretArn && !/^arn:aws:secretsmanager:[a-z0-9-]+:\d{12}:secret:[A-Za-z0-9/_+=.@-]+$/.test(speechSecretArn)) {
       throw new Error('LABELVOICE_GOOGLE_TTS_SECRET_ARN must be a complete Secrets Manager ARN.');
     }
+    const site = makeHandler('SiteHandler', 'LabelVoiceSiteHandler',
+      'labelvoice.aws_site_handler.handler', 5, 8, {
+        APP_MODE: 'aws-production',
+        LABELVOICE_GOOGLE_TTS_ENABLED: speechSecretArn ? 'true' : 'false',
+      });
     const speech = makeHandler('SpeechHandler', 'LabelVoiceSpeechHandler',
       'labelvoice.aws_speech_handler.handler', 10, 1, {
         DATA_TABLE: table.tableName,

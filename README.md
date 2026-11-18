@@ -1,9 +1,11 @@
 # LabelVoice
 
-LabelVoice is a responsive Vietnamese website for looking up packaged-food label
+LabelVoice is an installable mobile-first web app (PWA) for looking up Vietnamese packaged-food label
 information. It supports manual barcode entry, optional browser camera scanning,
 source/evidence status, speech playback, side-by-side comparison, optional local
-scan history, and on-device Vietnamese OCR. There is no native or installable app.
+scan history, and on-device Vietnamese OCR. The PWA installs from a compatible
+browser and caches its app shell and OCR assets after use. It is not a native App
+Store/Play Store application.
 
 The local site and API run together; cloud providers are disabled by default.
 Product lookup uses one clearly marked synthetic fixture unless a real data source
@@ -17,6 +19,9 @@ is explicitly configured. See [web scope](WEB_SCOPE.md) and the
 [Editable Draw.io diagram](docs/diagrams/LabelVoice_Combined_Flows.drawio) ·
 [SVG version](docs/diagrams/LabelVoice_Combined_Flows.svg) ·
 [AWS service inventory](docs/diagrams/AWS_SERVICE_INVENTORY.md)
+[Stakeholder review response](docs/STAKEHOLDER_REVIEW_RESPONSE.md)
+[Vietnamese stakeholder response](docs/STAKEHOLDER_REVIEW_RESPONSE_VI.md)
+[Phone and product validation plan](docs/PHONE_AND_PRODUCT_VALIDATION_PLAN.md)
 
 The diagram shows the browser, local-development and CDK production paths: three
 production Lambda functions and one independent trial function. It lists seven core
@@ -27,6 +32,11 @@ The reader starts with large text and slow speech. Scan a barcode or photograph 
 label; photo barcodes are looked up automatically. Listening to photo text needs
 no barcode or confirmation checkbox. Source merging, comparisons and saved history
 remain optional. See the [upgrade and verification notes](docs/ACCESSIBLE_UPGRADE.md).
+
+On Android, use **Cài ứng dụng** when the browser offers it, or open the browser
+menu and choose “Thêm vào màn hình chính”. On iPhone, open the site in Safari,
+choose **Chia sẻ → Thêm vào màn hình chính**. After the first use, the app shell and
+OCR resources can be reused offline; product lookup still needs a connection.
 
 ## Run locally
 
@@ -118,10 +128,16 @@ cleanup prevents ongoing stack/storage charges, not charges already incurred.
 This synthetic-data smoke stack is not the production LabelVoice service or a real
 product catalogue.
 
-## Production stack for a separate account
+## Production stack (deployed directly to its target account)
 
-`LabelVoiceProduction` is a separate CDK stack for a later target account. It is
-not included in the temporary trial and is never deployed by `scripts/aws_trial.sh`.
+`LabelVoiceProduction` is a separate CDK stack for the account selected by the
+production AWS profile. It is not included in the temporary trial and is never
+deployed by `scripts/aws_trial.sh`. There is no cross-account deployment role or
+assume-role path: CDK synthesizes the account ID from the selected credentials and
+CloudFormation deploys the stack into that same account. A trial account is useful
+only for an isolated smoke test; it is not a required staging hop. If the project
+has one intended AWS account, select that account's profile for production and
+deploy `LabelVoiceProduction` there directly.
 It uses API Gateway HTTP API, three independent ARM Lambda functions, and one
 encrypted on-demand DynamoDB cache with TTL, deletion protection, and stack
 termination protection. HTTP traffic is throttled at 10 requests/second
@@ -151,6 +167,10 @@ cd infra/cdk
 npm ci
 export AWS_PROFILE=labelvoice-production
 export LV_AWS_REGION=ap-southeast-1
+aws sts get-caller-identity --profile "$AWS_PROFILE"
+# Type the 12-digit Account value you verified in the output above.
+read -r -p 'Expected production account ID: ' LABELVOICE_EXPECTED_AWS_ACCOUNT
+export LABELVOICE_EXPECTED_AWS_ACCOUNT
 export CDK_DEFAULT_REGION="$LV_AWS_REGION"
 export CDK_DEFAULT_ACCOUNT="$(aws --profile "$AWS_PROFILE" sts get-caller-identity --query Account --output text)"
 export LV_BUILD_TRIAL_STACK=false
@@ -168,8 +188,8 @@ npx cdk deploy LabelVoiceProduction --profile "$AWS_PROFILE"
 Review the resulting workload estimate and account budget before keeping the stack
 online. The contact address is placed in the Lambda environment for the provider
 User-Agent; use an address controlled by the project. This stack is intended for
-the future target account. Keep the current trial account empty after its smoke
-test.
+the selected production account. Keep the temporary trial account empty after its
+smoke test unless it is intentionally retained for a separate purpose.
 
 To inspect or remove a previously interrupted trial, run
 `scripts/aws_trial.sh status` or `scripts/aws_trial.sh destroy` with the same

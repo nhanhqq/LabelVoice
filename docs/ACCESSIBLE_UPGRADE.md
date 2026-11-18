@@ -4,6 +4,20 @@ The main path is **scan or photograph → product/text → listen**. Large text 
 0.8× playback are defaults, including when browser storage is blocked. Explicitly
 saved preferences remain respected. Barcode numbers can still be entered directly.
 
+The web client now has an installable PWA manifest, home-screen instructions for
+Android/iPhone, safe-area layout and a service worker. The shell and OCR libraries
+are cached on use for repeat/offline visits. Lookup and health responses, barcode
+records, selected photos, and Google speech requests are excluded from the offline
+cache. The repository's Tesseract core JavaScript file is 4,750,805 bytes; its
+compressed Vietnamese model is 422,453 bytes. OCR resources are cached only after
+first use. Offline OCR after first use still depends on browser storage space and
+the device's browser implementation.
+
+The health response indicates whether Google Cloud Text-to-Speech is configured.
+When it is disabled, read-aloud uses the device voice without sending selected text
+to the server. When enabled, the interface explains that selected speech text may
+be sent through LabelVoice to Google; the source photo stays on the device.
+
 A barcode found in a photograph starts lookup automatically. A temporary HTTP 202
 response triggers at most three lookup attempts inside a 10-second overall window.
 Newer requests cancel older ones. Unknown products, unavailable sources and OCR
@@ -66,11 +80,14 @@ new reading request prevents stale audio from starting.
   persistence and 320/390/768/1024/1440px layouts. Server must run with OFF enabled.
 - `py -3 scripts/generate_architecture.py`: regenerates the one-page Draw.io/SVG
   from embedded official AWS icons. PNG is rendered from the SVG in Chromium.
+- The app-shell icons are rasterized from the project SVG with Chromium for the PWA manifest.
 
-No live AWS deployment or paid Google request is part of these checks. Browser
+No live AWS deployment or paid Google request is part of these checks. Physical
+Android/iPhone installation, camera access, CPU/RAM, OCR time and playback have not
+been measured yet; responsive desktop emulation is not phone verification. Browser
 audio mocks prove controls and fallback behavior, not real pronunciation or speaker
-output. Physical phone cameras and usability with older participants still need
-real-device testing. Automated checks cannot establish that all defects are absent.
+output. Usability with older participants still needs real-device testing.
+Automated checks cannot establish that all defects are absent.
 
 Implementation references: [HTTP API binary proxy responses](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html),
 [Lambda synchronous payload limit](https://docs.aws.amazon.com/lambda/latest/api/API_Invoke.html),

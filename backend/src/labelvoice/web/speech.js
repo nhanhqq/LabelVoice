@@ -11,6 +11,7 @@
   let lastText = "";
   let paused = false;
   let generation = 0;
+  let cloudSpeechEnabled = false;
   const speedValues = ["0.8", "1", "1.15"];
   try {
     const saved = localStorage.getItem("labelvoice.speech-speed");
@@ -114,6 +115,10 @@
     repeatButton.disabled = false;
     controls.hidden = false;
     stopButton.hidden = false;
+    if (!cloudSpeechEnabled) {
+      await speakOnDevice(value, onStatus, "", currentGeneration);
+      return;
+    }
     const controller = new AbortController();
     const timeout = window.setTimeout(()=>controller.abort("speech-timeout"),12000);
     request = controller;
@@ -203,5 +208,9 @@
     });
   }
   window.addEventListener("pagehide", stop);
-  window.LabelVoiceSpeech = { speak, stop };
+  window.LabelVoiceSpeech = {
+    speak,
+    stop,
+    configure: ({ cloudEnabled } = {}) => { cloudSpeechEnabled = cloudEnabled === true; },
+  };
 })();

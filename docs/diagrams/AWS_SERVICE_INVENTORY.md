@@ -19,7 +19,7 @@ The runtime production stack directly defines 5 services: API Gateway, Lambda, D
 
 ## Non-AWS components
 
-Browser JavaScript, Canvas, ZXing, Tesseract.js, SpeechSynthesis and localStorage run on the client. The local Python server is a development alternative. Open Food Facts is an external product data source. Google Cloud Text-to-Speech is an optional non-AWS voice provider.
+The responsive PWA shell is currently served from the Site Lambda package through API Gateway. “Static files” here means files that are delivered as-is to the browser (HTML, CSS, JavaScript, icons, and OCR engine/model files); it does not mean a static website hosted on S3 or CloudFront. The separate `/v1/health` route returns handler status, version, mode and whether Google speech is configured; it does not check provider reachability. Browser JavaScript, Canvas, ZXing, Tesseract.js, SpeechSynthesis, service-worker cache and localStorage run on the client. The local Python server is a development alternative. Open Food Facts is an external product data source. Google Cloud Text-to-Speech is an optional non-AWS voice provider. The service worker caches only same-origin shell/OCR assets; product records, health, selected photos and speech requests are not cached.
 
 ## Not present in the current stack
 

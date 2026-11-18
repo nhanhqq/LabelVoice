@@ -28,7 +28,9 @@ def handler(event, context):
     path = event.get("rawPath") or route.removeprefix("GET ")
     if route == "GET /v1/health":
         return response(200, json.dumps({"status": "ok", "version": __version__,
-                                        "mode": os.environ.get("APP_MODE", "aws-web")}))
+                                        "mode": os.environ.get("APP_MODE", "aws-web"),
+                                        "speech_cloud_enabled": os.environ.get(
+                                            "LABELVOICE_GOOGLE_TTS_ENABLED", "false").strip().lower() == "true"}))
     method = event.get("requestContext", {}).get("http", {}).get("method", "GET")
     if method != "GET" or not route.startswith("GET ") or path not in ASSETS:
         return response(404, '{"code":"NOT_FOUND"}')
@@ -37,7 +39,7 @@ def handler(event, context):
         data = (ROOT / filename).read_bytes()
     except OSError:
         return response(503, '{"code":"WEB_ASSET_UNAVAILABLE"}')
-    headers = {"Cache-Control": "no-cache" if filename == "index.html" else "public, max-age=300",
+    headers = {"Cache-Control": "no-cache" if filename in {"index.html", "sw.js", "manifest.webmanifest"} else "public, max-age=300",
                "Vary": "Accept-Encoding"}
     request_headers = {key.lower(): value for key, value in (event.get("headers") or {}).items()}
     # An HTTP API v2 decodes binary proxy responses. Compress large source files

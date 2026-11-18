@@ -2,17 +2,24 @@
 <html lang="vi">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f4f5ef">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#126448">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="LabelVoice">
     <meta name="description" content="Tra cứu và đọc nhãn thực phẩm. Xem rõ nguồn, so sánh dữ liệu, nghe nội dung và xử lý ảnh ngay trên thiết bị.">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Crect width=%2240%22 height=%2240%22 rx=%2212%22 fill=%22%23126448%22/%3E%3Cpath d=%22M9 9v22M14 9v22M20 9v22M26 9v22M31 9v22%22 stroke=%22white%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2231%22 cy=%2231%22 r=%223.5%22 fill=%22%23f2b84b%22/%3E%3C/svg%3E">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/icons/labelvoice-192.png">
     <title>LabelVoice — Đọc nhãn, hiểu rõ từng nguồn</title>
-    <link rel="stylesheet" href="/styles.css?v=20261111-simple-v8">
+    <link rel="stylesheet" href="/styles.css?v=20261118-mobile-pwa-v2">
     <script src="/vendor/tesseract/tesseract.min.js" defer></script>
     <script src="/vendor/zxing/zxing.min.js" defer></script>
-    <script src="/speech.js?v=20261111-simple-v8" defer></script>
-    <script src="/app.js?v=20261111-simple-v8" defer></script>
-    <script src="/features.js?v=20261111-simple-v8" defer></script>
+    <script src="/speech.js?v=20261118-mobile-pwa-v2" defer></script>
+    <script src="/app.js?v=20261118-mobile-pwa-v2" defer></script>
+    <script src="/features.js?v=20261118-mobile-pwa-v2" defer></script>
+    <script src="/pwa.js?v=20261118-mobile-pwa-v2" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Bỏ qua phần đầu trang</a>
@@ -28,8 +35,14 @@
           <span class="brand-name">Label<span>Voice</span></span>
         </a>
         <span class="site-label">ĐỌC NHÃN <span aria-hidden="true">·</span> RÕ TỪNG NGUỒN</span>
+        <button id="install-app" class="button button-secondary install-app" type="button" hidden>Cài ứng dụng</button>
       </div>
     </header>
+    <details id="install-help" class="install-help" hidden>
+      <summary>Cách thêm vào màn hình điện thoại</summary>
+      <p><strong>Android:</strong> chọn Cài ứng dụng nếu trình duyệt hiện nút này; nếu chưa thấy, mở menu ⋮ rồi chọn “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”.</p>
+      <p><strong>iPhone:</strong> trong Safari, nhấn Chia sẻ rồi chọn “Thêm vào màn hình chính”.</p>
+    </details>
 
     <main id="main">
       <div class="reading-preferences" role="group" aria-label="Cách đọc và nghe">
@@ -132,7 +145,7 @@
           </div>
           <div class="result-actions">
             <button id="export-summary" class="button button-secondary" type="button" disabled>Tải bản tóm tắt</button>
-            <button id="speak-result" class="button button-secondary" type="button" disabled>
+            <button id="speak-result" class="button button-secondary" type="button" disabled aria-describedby="speech-privacy-note-results">
               <svg class="button-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none">
                 <path d="M4 8v4h3l4 3V5L7 8H4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
                 <path d="M14 7a4 4 0 0 1 0 6M15.8 4.8a7 7 0 0 1 0 10.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
@@ -147,7 +160,7 @@
           <button id="retry-lookup" class="button button-secondary" type="button">Thử tra cứu lại</button>
           <button id="lookup-read-photo" class="button button-secondary" type="button">Đọc chữ trên bao bì</button>
         </div>
-        <p class="speech-privacy-note">Khi dùng giọng Google Cloud, văn bản bạn chọn được gửi tới Google để tạo âm thanh. Giọng có sẵn do trình duyệt hoặc thiết bị quản lý.</p>
+        <p id="speech-privacy-note-results" class="speech-privacy-note">Khi dự án bật giọng Google, chữ cần đọc được gửi qua LabelVoice tới Google. Ảnh không gửi. Giọng trên máy đọc tại chỗ.</p>
         <section id="watch-results" class="watch-results" aria-labelledby="watch-results-title" hidden>
           <h3 id="watch-results-title">Đối chiếu cụm từ bạn đã thêm</h3>
           <p id="watch-results-status" class="watch-result-status" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -205,9 +218,10 @@
                   </details>
                   <p id="ocr-watch-preview" class="watch-preview" role="status" aria-live="polite" aria-atomic="true" hidden></p>
                   <div class="ocr-actions">
-                    <button id="listen-label-text" class="button button-primary" type="button" disabled>Nghe chữ trên nhãn</button>
+                    <button id="listen-label-text" class="button button-primary" type="button" disabled aria-describedby="speech-privacy-note-ocr">Nghe chữ trên nhãn</button>
                     <button id="clear-ocr" class="button button-quiet" type="button">Đóng và xóa ảnh</button>
                   </div>
+                  <p id="speech-privacy-note-ocr" class="speech-privacy-note">Khi dự án bật giọng Google, chữ OCR được gửi qua LabelVoice tới Google. Ảnh không gửi. Giọng trên máy đọc tại chỗ.</p>
                   <details id="ocr-advanced" class="source-details"><summary>Thêm chữ này vào thông tin sản phẩm</summary>
                   <label class="field-label" for="ocr-field">Nội dung này thuộc mục nào?</label>
                   <select id="ocr-field" name="ocr-field">
