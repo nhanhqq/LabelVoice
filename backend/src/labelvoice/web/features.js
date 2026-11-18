@@ -160,8 +160,11 @@
   });
 
   async function decodePhotoBarcode(image) {
-    if (!window.ZXing) return "";
-    const z = window.ZXing;
+    let z = window.ZXing;
+    if (!z) {
+      try { z = await window.LabelVoiceRuntime.loadLibrary("zxing"); }
+      catch { return ""; }
+    }
     const hints = new Map();
     hints.set(z.DecodeHintType.POSSIBLE_FORMATS, [z.BarcodeFormat.EAN_13, z.BarcodeFormat.EAN_8, z.BarcodeFormat.UPC_A]);
     hints.set(z.DecodeHintType.TRY_HARDER, true);
@@ -813,6 +816,7 @@
 
   async function getWorker() {
     if (ocrWorker) return ocrWorker;
+    if (!window.Tesseract) await window.LabelVoiceRuntime.loadLibrary("tesseract");
     if (!window.Tesseract?.createWorker) throw new Error("Không tải được thư viện OCR cục bộ.");
     const base = location.origin;
     ocrWorker = await window.Tesseract.createWorker("vie", 1, {

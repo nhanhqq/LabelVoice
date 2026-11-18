@@ -1,13 +1,13 @@
 "use strict";
 
-const CACHE = "labelvoice-shell-v5";
+const CACHE = "labelvoice-shell-v6";
 const SHELL = [
   "/",
-  "/styles.css?v=20261118-mobile-pwa-v5",
-  "/app.js?v=20261118-mobile-pwa-v5",
-  "/features.js?v=20261118-mobile-pwa-v5",
-  "/speech.js?v=20261118-mobile-pwa-v5",
-  "/pwa.js?v=20261118-mobile-pwa-v5",
+  "/styles.css?v=20261118-mobile-pwa-v6",
+  "/app.js?v=20261118-mobile-pwa-v6",
+  "/features.js?v=20261118-mobile-pwa-v6",
+  "/speech.js?v=20261118-mobile-pwa-v6",
+  "/pwa.js?v=20261118-mobile-pwa-v6",
   "/manifest.webmanifest",
   "/icons/labelvoice.svg",
   "/icons/labelvoice-192.png",

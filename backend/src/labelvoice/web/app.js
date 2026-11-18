@@ -1,6 +1,39 @@
 (() => {
   "use strict";
 
+  const localLibraries = {
+    zxing: { src: "/vendor/zxing/zxing.min.js", global: "ZXing" },
+    tesseract: { src: "/vendor/tesseract/tesseract.min.js", global: "Tesseract" },
+  };
+  const libraryLoads = new Map();
+  window.LabelVoiceRuntime = window.LabelVoiceRuntime || {};
+  window.LabelVoiceRuntime.loadLibrary = (name) => {
+    const library = localLibraries[name];
+    if (!library) return Promise.reject(new Error("unknown-local-library"));
+    if (window[library.global]) return Promise.resolve(window[library.global]);
+    if (libraryLoads.has(name)) return libraryLoads.get(name);
+
+    const script = document.createElement("script");
+    script.src = library.src;
+    script.async = true;
+    script.dataset.labelvoiceLibrary = name;
+    const promise = new Promise((resolve, reject) => {
+      script.addEventListener("load", () => {
+        const loaded = window[library.global];
+        if (loaded) resolve(loaded);
+        else reject(new Error("local-library-global-missing"));
+      }, { once: true });
+      script.addEventListener("error", () => {
+        script.remove();
+        libraryLoads.delete(name);
+        reject(new Error("local-library-load-failed"));
+      }, { once: true });
+    });
+    libraryLoads.set(name, promise);
+    document.head.append(script);
+    return promise;
+  };
+
   const form = document.querySelector("#lookup-form");
   const submitButton = document.querySelector('#lookup-form button[type="submit"]');
   const submitLabel = submitButton.querySelector('.button-label');
@@ -565,6 +598,11 @@
         if (formats.length) detector = new BarcodeDetector({ formats });
         } catch { /* Use the bundled reader if native detection is unavailable. */ }
       }
+      if (!detector) {
+        cameraStatus.textContent = "Đang chuẩn bị bộ quét mã trên thiết bị…";
+        try { await window.LabelVoiceRuntime.loadLibrary("zxing"); }
+        catch { throw new Error("scanner-library-unavailable"); }
+      }
       if (!detector && window.ZXing) {
         const z = window.ZXing;
         const reader = new z.MultiFormatReader();
@@ -593,11 +631,13 @@
       startCameraButton.hidden = true;
       stopCameraButton.hidden = false;
       scanFrame(detector, run);
-    } catch {
+    } catch (cause) {
       if (run !== cameraRun) return;
       stopCamera("");
       cameraRegion.hidden = false;
-      cameraStatus.textContent = "Không mở được camera hoặc chưa được cấp quyền. Cho phép camera trong trình duyệt hoặc nhập mã bằng tay.";
+      cameraStatus.textContent = cause?.message === "scanner-library-unavailable"
+        ? "Chưa tải được bộ quét mã. Hãy thử lại hoặc nhập mã bằng tay."
+        : "Không mở được camera hoặc chưa được cấp quyền. Cho phép camera trong trình duyệt hoặc nhập mã bằng tay.";
     }
   }
 
