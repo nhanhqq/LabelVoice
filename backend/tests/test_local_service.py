@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import subprocess
@@ -17,6 +18,7 @@ from labelvoice.catalog import get_product
 from labelvoice.evidence import Candidate, EvidenceState, SourceKind, resolve_field
 from labelvoice.gtin import InvalidGTIN, expand_upce, parse_barcode, parse_gtin
 from labelvoice.off import LookupResult
+from labelvoice.recipes import RecipeClient
 from labelvoice.server import Handler
 
 
@@ -144,7 +146,7 @@ class LocalHTTPTests(unittest.TestCase):
     def setUpClass(cls):
         cls.port = 18080
         env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"), LABELVOICE_PORT=str(cls.port),
-                   LABELVOICE_OFF_ENABLED="false")
+                   LABELVOICE_OFF_ENABLED="false", SPOONACULAR_API_KEY="")
         cls.process = subprocess.Popen([sys.executable, "-m", "labelvoice.server"], cwd=ROOT, env=env,
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         cls.base = f"http://127.0.0.1:{cls.port}"
@@ -177,6 +179,18 @@ class LocalHTTPTests(unittest.TestCase):
         status, body = self.get_json("/v1/health")
         self.assertEqual(200, status)
         self.assertEqual("local-fixtures", body["mode"])
+        self.assertFalse(body["recipes_enabled"])
+
+    def test_recipe_route_requires_supported_group_and_configuration(self):
+        for group, status, code in (
+            ("milk", 503, "RECIPES_NOT_CONFIGURED"),
+            ("unknown", 404, "UNKNOWN_RECIPE_GROUP"),
+        ):
+            with self.subTest(group=group):
+                with self.assertRaises(HTTPError) as raised:
+                    self.get_json(f"/v1/recipes/{group}")
+                self.assertEqual(status, raised.exception.code)
+                self.assertEqual(code, json.load(raised.exception)["code"])
 
     def test_website_assets_are_served_with_security_headers(self):
         for path, marker, content_type in (
@@ -280,7 +294,11 @@ class OFFHTTPMappingTests(unittest.TestCase):
     def setUpClass(cls):
         cls.stub = type("StubOFF", (), {"enabled": True, "result": LookupResult("disabled"),
                                         "lookup": lambda self, _gtin: self.result})()
-        handler = type("StubHandler", (Handler,), {"off_client": cls.stub})
+        def fetch_recipe(_request, timeout):
+            return io.BytesIO(b'[{"id":123,"title":"Milk Porridge","usedIngredients":[{"name":"milk"}]}]')
+
+        handler = type("StubHandler", (Handler,), {"off_client": cls.stub,
+                                                  "recipe_client": RecipeClient("test-key", fetch_recipe)})
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         cls.base = f"http://127.0.0.1:{cls.server.server_port}"
         cls.thread = Thread(target=cls.server.serve_forever, daemon=True)
@@ -300,6 +318,12 @@ class OFFHTTPMappingTests(unittest.TestCase):
         self.assertEqual("17", raised.exception.headers["Retry-After"])
         self.assertEqual("RATE_LIMITED", json.load(raised.exception)["code"])
 
+    def test_recipe_proxy_returns_only_recipe_title_and_public_url(self):
+        with urlopen(self.base + "/v1/recipes/milk", timeout=2) as response:
+            self.assertEqual("no-store", response.headers["Cache-Control"])
+            self.assertEqual({"source": "spoonacular", "recipes": [{"title": "Milk Porridge",
+                              "url": "https://spoonacular.com/recipes/recipe-123"}]}, json.load(response))
+
     def test_upstream_failure_is_not_reported_as_product_absence(self):
         self.stub.result = LookupResult("unavailable")
         with self.assertRaises(HTTPError) as raised:
@@ -313,6 +337,35 @@ class OFFHTTPMappingTests(unittest.TestCase):
         with urlopen(self.base + "/v1/products/4006381333931", timeout=2) as response:
             self.assertEqual(200, response.status)
             self.assertEqual(product, json.load(response))
+
+    def test_reviewed_canned_fish_keeps_serving_source_when_off_has_no_record(self):
+        self.stub.result = LookupResult("not_found")
+        with urlopen(self.base + "/v1/products/8935105810259", timeout=2) as response:
+            product = json.load(response)
+        self.assertEqual("reviewed_source", product["data_mode"])
+        fields = product["fields"]
+        self.assertEqual("canned_fish", fields["food_group"]["value"])
+        self.assertIn("dầu đậu nành", fields["ingredients_text"]["value"])
+        self.assertIn("cơm", fields["serving_suggestion"]["value"])
+        self.assertTrue(fields["serving_suggestion"]["source_refs"][0].startswith("curated:https://www.lottemart.vn/"))
+        self.assertNotIn("allergens", fields)
+        pairing = product["meal_product"]
+        self.assertEqual("8936096740709", pairing["gtin"])
+        with urlopen(self.base + f"/v1/products/{pairing['gtin']}", timeout=2) as response:
+            rice = json.load(response)
+        self.assertEqual(pairing["name"], rice["fields"]["name"]["value"])
+        self.assertEqual(pairing["quantity"], rice["fields"]["quantity"]["value"])
+        self.assertNotIn("meal_product", rice)
+        with self.assertRaises(HTTPError) as raised:
+            urlopen(self.base + "/v1/products/4006381333931", timeout=2)
+        self.assertEqual(404, raised.exception.code)
+
+    def test_verified_purchase_label_remains_available_during_off_outage(self):
+        self.stub.result = LookupResult("unavailable")
+        with urlopen(self.base + "/v1/products/8936096740709", timeout=2) as response:
+            rice = json.load(response)
+        self.assertEqual("reviewed_source", rice["data_mode"])
+        self.assertEqual("Gạo ST25 Bảo Minh", rice["fields"]["name"]["value"])
 
     def test_invalid_gtin_never_reaches_upstream(self):
         calls = []

@@ -42,6 +42,7 @@
   const resultSection = document.querySelector("#result-section");
   const resultStatus = document.querySelector("#result-status");
   const productCard = document.querySelector("#product-card");
+  const pairingBackButton = document.querySelector("#pairing-back");
   const speakButton = document.querySelector("#speak-result");
   const demoButton = document.querySelector('#try-demo');
   const connection = document.querySelector("#connection-state");
@@ -55,6 +56,7 @@
   let requestController = null;
   let currentSpeech = "";
   let currentGtin = "";
+  let pairingOrigin = "";
 
   const labels = {
     name: "Tên sản phẩm",
@@ -192,12 +194,18 @@
     if (!Array.isArray(refs) || refs.length === 0) return "Nguồn chưa được cung cấp.";
     const hasOff = refs.some((ref) => typeof ref === "string" && ref.startsWith("off:"));
     const hasVinamilk = refs.some((ref) => typeof ref === "string" && ref.startsWith("curated:https://www.vinamilk.com.vn/"));
+    const hasLaVie = refs.some((ref) => typeof ref === "string" && ref.startsWith("curated:https://www.laviewater.com/"));
+    const hasLotte = refs.some((ref) => typeof ref === "string" && ref.startsWith("curated:https://www.lottemart.vn/"));
+    const hasLym = refs.some((ref) => typeof ref === "string" && ref.startsWith("curated:https://lym.vn/"));
     const hasReview = refs.some((ref) => typeof ref === "string" && ref.startsWith("review:"))
-      || (refs.some((ref) => typeof ref === "string" && ref.startsWith("curated:")) && !hasVinamilk);
+      || (refs.some((ref) => typeof ref === "string" && ref.startsWith("curated:")) && !hasVinamilk && !hasLaVie && !hasLotte && !hasLym);
     const hasOcr = refs.some((ref) => typeof ref === "string" && ref.startsWith("ocr:"));
     const names = [];
     if (hasOff) names.push("Open Food Facts");
     if (hasVinamilk) names.push("Vinamilk");
+    if (hasLaVie) names.push("hồ sơ nhãn La Vie");
+    if (hasLotte) names.push("LOTTE Mart");
+    if (hasLym) names.push("LYM");
     if (hasReview) names.push("bản ghi đã rà soát");
     if (hasOcr) names.push("văn bản OCR trên thiết bị");
     if (!names.length) names.push("bản ghi thử nghiệm");
@@ -232,7 +240,7 @@
     };
   }
 
-  const coreNutrientKeys = ["energy-kcal", "proteins", "fat", "carbohydrates", "salt"];
+  const coreNutrientKeys = ["energy-kcal", "proteins", "fat", "carbohydrates", "sugars", "salt"];
 
   function preferredAlternative(field) {
     const alternatives = Array.isArray(field?.alternatives) ? field.alternatives : [];
@@ -266,6 +274,18 @@
     return `Sữa tươi chiếm ${percent}%. Có chất ổn định, vitamin A và D3, cùng selen.`;
   }
 
+  function ingredientReading(field) {
+    const selected = preferredAlternative(field);
+    if (!selected && field?.evidence_state !== "PRESENT") return null;
+    const text = ingredientSummary(field).trim();
+    if (!text) return null;
+    return {
+      text,
+      source: sourceDescription(selected?.source_ref ? [selected.source_ref] : field.source_refs),
+      conflict: field.evidence_state === "CONFLICT",
+    };
+  }
+
   function addExternalLink(parent, href, text) {
     if (!href) return;
     const link = document.createElement("a");
@@ -274,6 +294,290 @@
     link.rel = "noopener noreferrer";
     link.textContent = text;
     parent.append(link);
+    return link;
+  }
+
+  const allergyLabelGuide = "https://www.fda.gov/consumers/consumer-updates/have-food-allergies-read-label";
+  const soyAllergyGuide = "https://acaai.org/allergies/allergic-conditions/food/soy/";
+  const olderAdultGuide = "https://www.nia.nih.gov/health/publication/whats-your-plate/shopping-food-thats-good-you";
+  const uncertainIngredientText = /không\s+(?:có|chứa)|có\s+thể\s+(?:có|chứa)|dấu\s+vết|may\s+contain|traces?\s+of|(?:^|\s)without\s|(?:^|\s)no\s|[- ]free\b/iu;
+  const soyOilPattern = /dầu\s+(?:đậu\s+nành|đỗ\s+tương)|(?:soybean|soy|soya)\s+oil/giu;
+  const ingredientAllergens = [
+    ["fish", "cá", "cá (?:trích|ngừ|hồi|thu|mòi|tuyết|basa|rô phi)|cá|fish|herring|tuna|salmon|mackerel|sardines?"],
+    ["milk", "sữa", "sữa bò|sữa tươi|sữa bột|sữa|milk|whey|casein"],
+    ["soy", "đậu nành", "đậu nành|đỗ tương|soybeans?|soya|soy"],
+    ["egg", "trứng", "trứng gà|trứng vịt|trứng|eggs?"],
+    ["peanut", "đậu phộng", "đậu phộng|đậu lạc|peanuts?"],
+    ["wheat", "lúa mì", "bột mì|lúa mì|wheat"],
+    ["crustacean", "giáp xác (tôm, cua)", "tôm|cua|shrimp|prawns?|crab|lobster"],
+    ["nuts", "hạt cây", "hạt điều|hạnh nhân|óc chó|hạt dẻ cười|hazelnuts?|almonds?|cashews?|walnuts?|pistachios?"],
+    ["sesame", "mè (vừng)", "hạt mè|hạt vừng|sesame"],
+  ].map(([key, label, terms]) => ({ key, label, pattern: new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${terms})(?=$|[^\\p{L}\\p{N}])`, "iu") }));
+
+  const intoleranceCues = [
+    { key: "lactose", label: "lactose", pattern: /(?:lactose|đường sữa)/iu, negated: /(?:lactose[ -]?free|free from lactose|không\s+(?:chứa\s+)?lactose)/iu },
+    { key: "caffeine", label: "caffeine", pattern: /(?:caffeine|caffein)/iu, negated: /(?:caffeine[ -]?free|free from caffeine|decaffeinated|khử\s+caffein|không\s+(?:chứa\s+)?caffein)/iu },
+    { key: "sulfites", label: "sulfite", pattern: /(?:sulphites?|sulfites?|sulphur dioxide|sulfur dioxide|sulfurous acid|lưu huỳnh điôxít|lưu huỳnh dioxit|sulfua dioxit|E\s*22[0-8])/iu, negated: /(?:(?:sulphite|sulfite)[ -]?free|free from (?:sulphites?|sulfites?)|không\s+(?:chứa\s+)?(?:sulphites?|sulfites?))/iu },
+  ];
+
+  function intoleranceGuidance(field) {
+    const selected = preferredAlternative(field);
+    const raw = selected?.value ?? (field?.evidence_state === "PRESENT" ? field.value : "");
+    if (typeof raw !== "string" || !raw.trim()
+      || field?.warnings?.includes("OCR_UNVERIFIED")
+      || field?.warnings?.includes("PACKAGE_VARIANT_MISMATCH")
+      || uncertainIngredientText.test(raw)) return null;
+    const text = raw.normalize("NFC");
+    const groups = intoleranceCues.filter(({ pattern, negated }) => pattern.test(text) && !negated.test(text));
+    if (!groups.length) return null;
+    return {
+      groups,
+      refs: selected?.source_ref ? [selected.source_ref] : field.source_refs,
+    };
+  }
+
+  function renderIntoleranceGuidance(guidance) {
+    const card = make("article", "evidence-item intolerance-guidance");
+    const names = guidance.groups.map(({ label }) => label).join(", ");
+    const messages = [
+      `Nhãn có ghi ${names}. Nếu bạn từng khó chịu với chất này, hãy kiểm tra lượng dùng và hỏi nhân viên y tế khi cần.`,
+      "Đây là lưu ý về không dung nạp, không phải kết luận dị ứng hay chẩn đoán.",
+    ];
+    card.dataset.field = "before_eating";
+    card.dataset.speechText = messages.join(" ");
+    card.append(make("h3", "", "Lưu ý về kích ứng và không dung nạp"));
+    const list = make("ul", "allergy-guidance-list");
+    for (const message of messages) list.append(make("li", "", message));
+    card.append(list);
+    if (guidance.refs?.length) {
+      card.append(make("p", "evidence-source", `Đối chiếu theo thành phần trên nhãn. Nguồn: ${sourceDescription(guidance.refs)}`));
+    }
+    const source = make("p", "evidence-source");
+    addExternalLink(source, "https://www.nhs.uk/conditions/food-intolerance/", "NHS về không dung nạp thực phẩm");
+    card.append(source);
+    return card;
+  }
+
+  function ingredientCues(field) {
+    const selected = preferredAlternative(field);
+    const value = selected?.value ?? (field?.evidence_state === "PRESENT" ? field.value : "");
+    const raw = typeof value === "string" ? value.normalize("NFC") : "";
+    const text = field?.warnings?.includes("OCR_UNVERIFIED") || field?.warnings?.includes("PACKAGE_VARIANT_MISMATCH")
+      || uncertainIngredientText.test(raw) ? "" : raw;
+    const withoutSoyOil = text.replace(soyOilPattern, " ");
+    // Plant milks are not evidence of a dairy ingredient.
+    const foodText = withoutSoyOil
+      .replace(/sữa(?:\s+(?:tươi|chua))?\s+(đậu\s+nành|đỗ\s+tương|yến\s+mạch|hạnh\s+nhân|dừa|hạt)|(?:soy|soya|oat|almond|coconut|rice|plant[- ]based)\s+milk/giu,
+        (match, plant) => plant || match.replace(/\s+milk$/iu, ""))
+      .replace(/cá chay|(?:vegan|plant[- ]based)\s+fish|(?:hương(?:\s+liệu)?|flavou?r(?:ing)?)\s+[^,;\n]*/giu, " ");
+    return {
+      groups: ingredientAllergens.filter(({ pattern }) => pattern.test(foodText)),
+      soyOil: withoutSoyOil !== text,
+      refs: selected?.source_ref ? [selected.source_ref] : field?.source_refs,
+    };
+  }
+
+  function allergyGuidance(fields, cues) {
+    const listText = (field, state) => {
+      if (field?.evidence_state !== state) return "";
+      let text = displayValue(field.value).trim().replace(/\n+/g, ", ");
+      if (state === "MAY_CONTAIN") {
+        text = text.replace(/^(?:có thể chứa|may contain(?: traces of)?|traces? of)\s*:?\s*/iu, "");
+      }
+      return uncertainIngredientText.test(text) || /^(?:en:)?(?:none|0)$/i.test(text) ? "" : text;
+    };
+    const declared = listText(fields.allergens, "PRESENT");
+    const traces = listText(fields.may_contain_allergens, "MAY_CONTAIN");
+    const inferred = cues.groups.filter(({ pattern }) => !pattern.test(declared));
+    const messages = [];
+    const refs = [];
+    if (declared) {
+      messages.push(`Dị nguyên được nguồn ghi có: ${declared}.`);
+      refs.push(...(fields.allergens.source_refs || []));
+    }
+    if (inferred.length) {
+      messages.push(`Từ danh sách thành phần: có ${inferred.map(({ label }) => label).join(", ")}.`);
+      refs.push(...(cues.refs || []));
+    }
+    if (declared || inferred.length) {
+      messages.push("Nếu dị ứng với thành phần được nêu, hãy tránh dùng.");
+    }
+    if (cues.soyOil) {
+      messages.push("Có dầu đậu nành. Nếu dị ứng đậu nành, hãy hỏi bác sĩ dị ứng về loại dầu này trước khi ăn.");
+      refs.push(...(cues.refs || []));
+    }
+    if (traces) {
+      messages.push(`Nguồn cảnh báo có thể chứa: ${traces}. Nếu dị ứng với chất đó, hãy tránh dùng.`);
+      refs.push(...(fields.may_contain_allergens.source_refs || []));
+    }
+    if ([fields.allergens, fields.may_contain_allergens].some((field) => field?.evidence_state === "CONFLICT")) {
+      messages.push("Các nguồn ghi khác nhau về dị nguyên.");
+    }
+    if (!messages.length) return null;
+    messages.push("Hãy đối chiếu nhãn trên bao bì trước khi ăn.");
+    return { messages, refs, soyOil: cues.soyOil };
+  }
+
+  function renderAllergyGuidance(guidance) {
+    const card = make("article", "evidence-item allergy-guidance");
+    card.dataset.field = "before_eating";
+    card.dataset.speechText = guidance.messages.join(" ");
+    card.append(make("h3", "", "Lưu ý trước khi ăn"));
+    const list = make("ul", "allergy-guidance-list");
+    for (const message of guidance.messages) list.append(make("li", "", message));
+    card.append(list);
+    if (guidance.refs.length) {
+      card.append(make("p", "evidence-source", `Nguồn dữ liệu: ${sourceDescription(guidance.refs)}`));
+    }
+    const details = make("details", "source-details");
+    details.append(make("summary", "", "Cách kiểm tra dị ứng trên nhãn"));
+    const links = make("p", "source-detail-links");
+    addExternalLink(links, allergyLabelGuide, "FDA về nhãn dị ứng");
+    if (guidance.soyOil) addExternalLink(links, soyAllergyGuide, "ACAAI về dị ứng đậu nành");
+    details.append(links);
+    card.append(details);
+    return card;
+  }
+
+  function servingSuggestion(fields) {
+    const serving = fields.serving_suggestion;
+    const retailer = Array.isArray(serving?.source_refs) && serving.source_refs.find((ref) =>
+      typeof ref === "string" && ref.startsWith("curated:https://www.lottemart.vn/")
+    );
+    if (serving?.evidence_state === "PRESENT" && typeof serving.value === "string" && retailer) {
+      return { text: serving.value, url: retailer.slice("curated:".length), source: "LOTTE Mart" };
+    }
+    if (fields.food_group?.evidence_state !== "PRESENT") return null;
+    const suggestions = {
+      canned_fish: {
+        text: "Thử cá hộp với bánh mì nướng hoặc trộn vào mì, ăn cùng rau.",
+        url: "https://www.uclh.nhs.uk/patients-and-visitors/patient-information-pages/eating-well-less",
+        source: "NHS: Gợi ý cho nhóm cá hộp",
+      },
+      canned_legumes: {
+        text: "Thử đậu hộp với cơm và rau, hoặc dùng cùng khoai tây nướng.",
+        url: "https://www.uclh.nhs.uk/patients-and-visitors/patient-information-pages/eating-well-less",
+        source: "NHS: Gợi ý cho nhóm đậu hộp",
+      },
+      milk: {
+        text: "Có thể nấu cháo yến mạch với sữa rồi thêm vài lát chuối.",
+        url: "https://www.nhs.uk/healthier-families/recipes/banana-and-raspberry-porridge/",
+        source: "NHS: Cháo yến mạch với sữa và chuối",
+      },
+    };
+    return Object.hasOwn(suggestions, fields.food_group.value) ? suggestions[fields.food_group.value] : null;
+  }
+
+  function recipeGroup(fields) {
+    const group = fields.food_group;
+    if (group?.evidence_state !== "PRESENT") return "";
+    if (["milk", "canned_legumes"].includes(group.value)) return group.value;
+    if (group.value !== "canned_fish") return "";
+    const ingredients = ingredientReading(fields.ingredients_text);
+    return /^\s*(?:cá trích|herring)\s*(?:\d|[,.(]|$)/i.test(ingredients?.text || "") ? "herring" : "canned_fish";
+  }
+
+  async function showSpoonacularRecipes(card, body, group, signal) {
+    if (!group || (await healthRequest)?.recipes_enabled !== true || signal.aborted) return;
+    try {
+      const response = await fetch(`/v1/recipes/${group}`, { cache: "no-store", signal });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (signal.aborted || !card.isConnected || data.source !== "spoonacular" || !Array.isArray(data.recipes)) return;
+      const recipes = data.recipes.slice(0, 2).filter((recipe) =>
+        typeof recipe?.title === "string" && recipe.title.trim() && /^https:\/\/spoonacular\.com\/recipes\/recipe-\d+$/.test(recipe.url)
+      );
+      if (!recipes.length) return;
+      const list = make("ul", "recipe-links");
+      for (const { title, url } of recipes) {
+        const item = make("li");
+        addExternalLink(item, url, title).lang = "en";
+        list.append(item);
+      }
+      body.replaceChildren(make("p", "recipe-source", "Công thức tiếng Anh từ Spoonacular"), list);
+      card.dataset.speechText = `Công thức từ Spoonacular. ${recipes.map(({ title }) => title).join(". ")}`;
+    } catch { /* Keep the reviewed suggestion if the recipe service is unavailable. */ }
+  }
+
+  function renderServingSuggestion(suggestion, product, group, gtin, signal) {
+    const card = make("article", "evidence-item serving-suggestion");
+    card.dataset.field = "serving_suggestion";
+    const body = make("div");
+    const source = make("p", "evidence-source");
+    addExternalLink(source, suggestion.url, suggestion.source);
+    body.append(make("p", "evidence-value", suggestion.text), source);
+    card.append(make("h3", "", "Ăn cùng món gì?"), body);
+    if (product && checkDigitIsValid(product.gtin || "") && /^https:\/\/(?:www\.lottemart\.vn|lym\.vn)\//.test(product.url)) {
+      const pairing = make("section", "meal-product");
+      const actions = make("div", "meal-product-actions");
+      const viewLabel = make("button", "button button-secondary", "Xem thông tin nhãn");
+      viewLabel.type = "button";
+      viewLabel.addEventListener("click", () => lookup(product.gtin, { revealResult: true, returnGtin: gtin }));
+      actions.append(viewLabel);
+      addExternalLink(actions, product.url, `Xem tại ${product.retailer}`).className = "button button-secondary";
+      pairing.append(make("h4", "", "Sản phẩm mua kèm"),
+        make("p", "evidence-value meal-product-name", `${product.name} · ${product.quantity}`),
+        make("p", "evidence-value", product.use), actions);
+      card.append(pairing);
+    }
+    void showSpoonacularRecipes(card, body, group, signal);
+    return card;
+  }
+
+  function nutritionGuidance(product, cues) {
+    if (product.local_only || product.data_mode === "synthetic_fixture") return null;
+    const group = product.fields?.food_group;
+    if (group?.evidence_state === "PRESENT" && group.value === "plain_water") {
+      return {
+        text: "Uống nước đều trong ngày giúp bù nước. Nếu bác sĩ đã dặn giới hạn lượng nước, hãy theo mức được dặn.",
+        url: "https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/water-drinks-nutrition/",
+        source: "NHS",
+      };
+    }
+
+    const cannedFish = group?.evidence_state === "PRESENT" && group.value === "canned_fish";
+    if (cannedFish || cues.groups.some(({ key }) => key === "fish")) {
+      return {
+        text: cannedFish
+          ? "Cá là nguồn chất đạm giúp duy trì cơ bắp. Nếu cần hạn chế muối, hãy kiểm tra lượng muối hoặc natri trên hộp."
+          : "Cá là nguồn chất đạm giúp duy trì cơ bắp khi lớn tuổi.",
+        url: olderAdultGuide,
+        source: "Viện Lão hóa Quốc gia Hoa Kỳ",
+        saltGuide: cannedFish,
+      };
+    }
+
+    const nutrition = product.fields?.nutrition;
+    if (nutrition?.evidence_state !== "PRESENT" || !nutrition.value) return null;
+    const containsProtein = ["proteins_100g", "proteins_100ml", "proteins_serving"].some((key) => {
+      const amount = nutrition.value[key];
+      return (typeof amount === "number" || typeof amount === "string") && Number.isFinite(Number(amount)) && Number(amount) > 0;
+    });
+    if (!containsProtein) return null;
+    return {
+      text: "Bảng dinh dưỡng có ghi chất đạm. Chất đạm giúp duy trì cơ bắp khi lớn tuổi.",
+      url: olderAdultGuide,
+      source: "Viện Lão hóa Quốc gia Hoa Kỳ",
+      recovery: true,
+    };
+  }
+
+  function renderNutritionGuidance(guidance) {
+    const card = make("article", "evidence-item nutrition-guidance");
+    card.append(make("h3", "", "Gợi ý cho người lớn tuổi"));
+    card.append(make("p", "evidence-value", guidance.text));
+    const details = make("details", "source-details");
+    details.append(make("summary", "", guidance.recovery ? "Ăn uống sau mổ và nguồn tham khảo" : "Nguồn hướng dẫn"));
+    addExternalLink(details, guidance.url, guidance.source);
+    if (guidance.saltGuide) {
+      addExternalLink(details, "https://www.nhs.uk/live-well/eat-well/how-to-eat-a-balanced-diet/eight-tips-for-healthy-eating/", "NHS về cá hộp và muối");
+    }
+    if (guidance.recovery) {
+      details.append(make("p", "", "Đủ chất đạm hỗ trợ lành vết thương. Sau mổ, hãy theo chế độ ăn bác sĩ dặn cho ca mổ của bạn."));
+      addExternalLink(details, "https://www.leedsth.nhs.uk/patients/resources/post-operative-wound-care/", "NHS: Chăm sóc sau mổ");
+    }
+    card.append(details);
+    return card;
   }
 
   function appendIngredientDifference(item, field, gtin) {
@@ -362,9 +666,6 @@
       .map(displayValue).join(" ");
 
     if (key === "ingredients_text") {
-      if (/(?:sữa\s+bò|sữa\s+tươi|sữa\s+từ|\bmilk\b)/i.test(value)) {
-        item.append(make("p", "ingredient-allergen", "Có sữa bò (theo danh sách thành phần)."));
-      }
       if (/(?:\bE\s*)?460\s*\(i\)/i.test(ingredientText)) {
         item.append(make("p", "ingredient-code-hint", "E460(i) đọc là “E460 nhóm một”."));
       }
@@ -373,7 +674,6 @@
       const speechParts = [];
       if (selected) speechParts.push("Theo Vinamilk");
       speechParts.push(value);
-      if (/(?:sữa\s+bò|sữa\s+tươi|sữa\s+từ|\bmilk\b)/i.test(value)) speechParts.push("Có sữa bò");
       if (state === "CONFLICT") speechParts.push("Cơ sở dữ liệu cộng đồng ghi khác; hãy đối chiếu nhãn trên hộp");
       item.dataset.speechText = speechParts.join(". ");
     }
@@ -391,7 +691,17 @@
     }
 
     const sourceRefs = selected?.source_ref ? [selected.source_ref] : field?.source_refs;
-    item.append(make("p", "evidence-source", `Nguồn: ${sourceDescription(sourceRefs)}`));
+    const source = make("p", "evidence-source", `Nguồn: ${sourceDescription(sourceRefs)}`);
+    const labelRef = Array.isArray(sourceRefs) && sourceRefs.find((ref) =>
+      typeof ref === "string" && (ref.startsWith("curated:https://www.laviewater.com/")
+        || ref.startsWith("curated:https://www.lottemart.vn/") || ref.startsWith("curated:https://lym.vn/"))
+    );
+    if (labelRef) {
+      source.append(document.createTextNode(" · "));
+      const linkLabel = labelRef.startsWith("curated:https://www.laviewater.com/") ? "Xem hồ sơ nhãn" : "Xem trang sản phẩm";
+      addExternalLink(source, labelRef.slice("curated:".length), linkLabel);
+    }
+    item.append(source);
     const warnings = Array.isArray(field?.warnings) ? field.warnings
       .filter((warning) => warning !== "CONFLICTING_EVIDENCE" && warning !== "NO_EVIDENCE")
       .map((warning) => warningLabels[warning]).filter(Boolean) : [];
@@ -399,12 +709,16 @@
     return item;
   }
 
-  function renderProduct(product, gtin) {
+  function renderProduct(product, gtin, signal) {
     currentGtin = gtin;
-    window.LabelVoiceState = { product, gtin, localOnly: Boolean(product.local_only), speechText: "" };
+    const fields = product?.fields || {};
+    const cues = ingredientCues(fields.ingredients_text);
+    const allergy = allergyGuidance(fields, cues);
+    const intolerance = intoleranceGuidance(fields.ingredients_text);
+    const beforeEating = allergy ? allergy.messages.join(" ") : "";
+    window.LabelVoiceState = { product, gtin, localOnly: Boolean(product.local_only), speechText: "", beforeEating };
     productCard.replaceChildren();
     currentSpeech = "";
-    const fields = product && typeof product.fields === "object" ? product.fields : {};
     const nameField = productNameField(fields);
     const name = displayValue(nameField.value) || "Tên sản phẩm chưa có trong dữ liệu";
     productCard.append(make("p", "product-name", name));
@@ -415,42 +729,56 @@
     productCard.append(meta);
 
     const list = make("div", "evidence-list");
-    const preferred = ["ingredients_text", "allergens", "may_contain_allergens", "nutrition", "quantity"];
+    if (allergy) list.append(renderAllergyGuidance(allergy));
+    if (intolerance) list.append(renderIntoleranceGuidance(intolerance));
+    const preferred = ["ingredients_text", "nutrition", "quantity"];
     for (const key of preferred) {
       const fieldCard = renderField(key, fields[key], gtin);
       if (fieldCard) list.append(fieldCard);
     }
+    const guidance = nutritionGuidance(product, cues);
+    if (guidance) list.append(renderNutritionGuidance(guidance));
+    const suggestion = product.local_only || product.data_mode === "synthetic_fixture" ? null : servingSuggestion(fields);
+    if (suggestion) list.append(renderServingSuggestion(suggestion, product.meal_product, recipeGroup(fields), gtin, signal));
     productCard.append(list);
-    productCard.append(make("p", "safety-reminder", "Nếu bạn bị dị ứng, hãy kiểm tra nhãn trên hộp trước khi dùng."));
+    const checkLabel = "Nếu bạn bị dị ứng, hãy kiểm tra nhãn trên bao bì trước khi dùng.";
+    if (!allergy) productCard.append(make("p", "safety-reminder", checkLabel));
 
     const speechParts = [name.replace(/\s*·\s*/g, ", ")];
+    if (beforeEating) speechParts.push(beforeEating);
+    if (intolerance) speechParts.push(intolerance.groups.length === 1
+      ? `Lưu ý không dung nạp: ${intolerance.groups[0].label}.`
+      : `Lưu ý không dung nạp: ${intolerance.groups.map(({ label }) => label).join(", ")}.`);
     const ingredients = fields.ingredients_text;
     if (hasVisibleEvidence(ingredients)) {
       const summary = ingredientSummary(ingredients);
       speechParts.push(`Thành phần chính: ${summary}`);
-      if (/(?:sữa\s+bò|sữa\s+tươi|sữa\s+từ|\bmilk\b)/i.test(summary)) speechParts.push("Sản phẩm có sữa bò.");
       if (ingredients.evidence_state === "CONFLICT") {
         speechParts.push(gtin === "8934673576390"
           ? "Vinamilk và cơ sở dữ liệu cộng đồng ghi khác nhau về tỷ lệ sữa; nguồn cộng đồng còn liệt kê natri ascorbate. Hãy đối chiếu nhãn trên hộp."
           : "Thông tin thành phần giữa các nguồn khác nhau. Hãy đối chiếu nhãn trên hộp.");
       }
     }
-    if (hasVisibleEvidence(fields.quantity)) speechParts.push(`Dung tích: ${displayValue(fieldMainValue(fields.quantity))}.`);
+    if (hasVisibleEvidence(fields.quantity)) {
+      const quantity = displayValue(fieldMainValue(fields.quantity));
+      const label = /\d[\d.,]*\s*(?:mg|g|kg)\b/i.test(quantity) ? "Khối lượng" : "Dung tích";
+      speechParts.push(`${label}: ${quantity}.`);
+    }
     if (hasVisibleEvidence(fields.nutrition)) {
       const nutrition = nutritionValue(fields.nutrition.value, coreNutrientKeys)
         .replace(/ \/ 100 g/g, " trên 100 gam")
         .replace(/\n/g, "; ");
       if (nutrition) speechParts.push(`Dinh dưỡng: ${nutrition}.`);
     }
-    if (hasVisibleEvidence(fields.allergens)) speechParts.push(`Dị nguyên được ghi nhận: ${displayValue(fieldMainValue(fields.allergens))}.`);
-    if (hasVisibleEvidence(fields.may_contain_allergens)) speechParts.push(`Có thể chứa: ${displayValue(fieldMainValue(fields.may_contain_allergens))}.`);
-    speechParts.push("Nếu bạn bị dị ứng, hãy kiểm tra nhãn trên hộp.");
+    if (guidance) speechParts.push(guidance.text);
+    if (suggestion) speechParts.push(suggestion.text);
+    if (!allergy) speechParts.push(checkLabel);
     currentSpeech = speechParts.join(". ");
     if (window.LabelVoiceState?.gtin === gtin) window.LabelVoiceState.speechText = currentSpeech;
     speakButton.disabled = false;
   }
 
-  async function lookup(rawValue) {
+  async function lookup(rawValue, { revealResult = false, returnGtin = "" } = {}) {
     const gtin = rawValue.trim();
     clearError();
     if (!checkDigitIsValid(gtin)) {
@@ -463,10 +791,12 @@
     requestController = controller;
     const timeout = window.setTimeout(() => controller.abort(), 10000);
     currentGtin = gtin;
+    pairingOrigin = returnGtin;
+    pairingBackButton.hidden = !pairingOrigin;
     window.LabelVoiceState = { product: null, gtin, localOnly: false, speechText: "" };
     const shouldRevealResult = resultSection.hidden;
     resultSection.hidden = false;
-    if (shouldRevealResult) {
+    if (shouldRevealResult || revealResult) {
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       window.requestAnimationFrame(() => resultSection.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" }));
     }
@@ -506,12 +836,12 @@
       if (response.status === 202) {
         resultStatus.textContent = "Đang có lượt tra cứu mã này. Hãy đợi một chút rồi thử lại.";
       } else if (response.ok && body?.fields && typeof body.fields === "object") {
-        renderProduct(body, gtin);
+        renderProduct(body, gtin, controller.signal);
         resultStatus.textContent = "Đã tìm thấy sản phẩm. Bấm Nghe tóm tắt hoặc Nghe thành phần.";
+        setConnection(true, "Đã kết nối API");
+        return body;
       } else if (response.status === 404) {
-        resultStatus.textContent = body.code === "LOCAL_DEMO_NOT_FOUND"
-          ? "Chưa có bản ghi trong catalogue đang chạy. Điều này không có nghĩa sản phẩm không tồn tại."
-          : "Nguồn hiện tại không có bản ghi cho mã này. Hãy kiểm tra lại mã hoặc đọc trực tiếp trên bao bì.";
+        resultStatus.textContent = `Đã nhận mã ${gtin}. Nguồn tra cứu chưa có sản phẩm cho mã này.`;
       } else if (response.status === 429) {
         resultStatus.textContent = "Đã chạm giới hạn tra cứu. Hãy đợi rồi thử lại hoặc kiểm tra nhãn trực tiếp.";
       } else if (response.status === 503) {
@@ -537,6 +867,9 @@
       document.querySelector("#lookup-recovery").hidden = Boolean(window.LabelVoiceState?.product);
     }
   }
+
+  window.LabelVoiceRuntime.lookupProduct = lookup;
+  window.LabelVoiceRuntime.ingredientReading = ingredientReading;
 
   let cameraRun = 0;
   function stopCamera(message = "Đã dừng camera.") {
@@ -649,8 +982,9 @@
     event.preventDefault();
     lookup(input.value);
   });
-  document.querySelector("#retry-lookup").addEventListener("click", () => lookup(currentGtin || input.value));
-  document.querySelector("#lookup-read-photo").addEventListener("click", () => document.querySelector("#choose-label-image").click());
+  document.querySelector("#retry-lookup").addEventListener("click", () => lookup(currentGtin || input.value, { returnGtin: pairingOrigin }));
+  pairingBackButton.addEventListener("click", () => lookup(pairingOrigin, { revealResult: true }));
+  document.querySelector("#lookup-read-photo").addEventListener("click", () => document.querySelector("#quick-label-photo").click());
   input.addEventListener("input", clearError);
   startCameraButton.addEventListener("click", startCamera);
   stopCameraButton.addEventListener("click", () => stopCamera());
@@ -666,14 +1000,20 @@
     if (document.hidden && cameraStream) stopCamera("Camera đã dừng khi chuyển khỏi trang.");
   });
 
-  fetch("/v1/health", { headers: { Accept: "application/json" }, cache: "no-store" })
+  const healthRequest = fetch("/v1/health", { headers: { Accept: "application/json" }, cache: "no-store" })
     .then((response) => {
       if (!response.ok) throw new Error("API unavailable");
       return response.json();
     })
     .then((health) => {
-      window.LabelVoiceSpeech?.configure({ cloudEnabled: health.speech_cloud_enabled === true });
+      const cloudEnabled = health.speech_cloud_enabled === true;
+      window.LabelVoiceSpeech?.configure({ cloudEnabled });
+      document.querySelector("#speech-privacy-note-results").hidden = !cloudEnabled;
       setConnection(true, "Máy chủ phản hồi");
+      return health;
     })
-    .catch(() => setConnection(false, "Chưa kết nối máy chủ"));
+    .catch(() => {
+      setConnection(false, "Chưa kết nối máy chủ");
+      return null;
+    });
 })();

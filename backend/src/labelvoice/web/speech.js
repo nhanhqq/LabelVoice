@@ -9,6 +9,7 @@
   const repeatButton = document.querySelector("#repeat-speech");
   const speed = document.querySelector("#speech-speed");
   let lastText = "";
+  let lastDeviceOnly = false;
   let paused = false;
   let generation = 0;
   let cloudSpeechEnabled = false;
@@ -103,7 +104,7 @@
     window.speechSynthesis.speak(utterance);
   }
 
-  async function speak(text, onStatus = setStatus) {
+  async function speak(text, onStatus = setStatus, { deviceOnly = false } = {}) {
     const value = String(text || "").trim();
     if (!value) {
       onStatus("Mục này chưa có văn bản để đọc.");
@@ -112,10 +113,11 @@
     stop();
     const currentGeneration = generation;
     lastText = value;
+    lastDeviceOnly = deviceOnly;
     repeatButton.disabled = false;
     controls.hidden = false;
     stopButton.hidden = false;
-    if (!cloudSpeechEnabled) {
+    if (!cloudSpeechEnabled || deviceOnly) {
       await speakOnDevice(value, onStatus, "", currentGeneration);
       return;
     }
@@ -194,7 +196,7 @@
     pauseButton.textContent = paused ? "Đọc tiếp" : "Tạm dừng";
     setStatus(paused ? "Đã tạm dừng." : "Đang đọc tiếp.");
   });
-  repeatButton.addEventListener("click", () => { if (lastText) speak(lastText); });
+  repeatButton.addEventListener("click", () => { if (lastText) speak(lastText, undefined, { deviceOnly: lastDeviceOnly }); });
   speed.addEventListener("change", () => {
     try { localStorage.setItem("labelvoice.speech-speed", speed.value); } catch { /* Session preference remains usable. */ }
     if (audioUrl) audio.playbackRate = playbackRate();

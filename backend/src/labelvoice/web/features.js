@@ -2,34 +2,11 @@
   "use strict";
 
   const imageInput = document.querySelector("#label-image");
-  const imageButton = document.querySelector("#choose-label-image");
-  const manualTextButton = document.querySelector("#enter-manual-text");
-  const preview = document.querySelector("#label-preview");
-  const workspace = document.querySelector("#ocr-workspace");
+  const photoButton = document.querySelector("#quick-label-photo");
+  const photoListen = document.querySelector("#listen-photo-result");
   const ocrStatus = document.querySelector("#ocr-status");
-  const ocrField = document.querySelector("#ocr-field");
-  const ocrText = document.querySelector("#ocr-text");
-  const draftRegion = document.querySelector("#ocr-draft-region");
-  const draftText = document.querySelector("#ocr-draft-text");
-  document.querySelector("#use-ocr-draft").addEventListener("click", () => {
-    ocrText.value = draftText.textContent || "";
-    ocrConfirm.checked = false;
-    draftRegion.hidden = true;
-    updateApply();renderOcrWatchPreview();ocrText.focus();
-    ocrStatus.textContent = "Bản chép đã ở trong ô. Hãy sửa những chữ sai theo nhãn trước khi dùng.";
-  });
-  const listenLabelText = document.querySelector("#listen-label-text");
-  document.querySelector("#quick-label-photo").addEventListener("click", () => imageButton.click());
-  listenLabelText.addEventListener("click", () => {
-    if (ocrText.value.trim()) window.LabelVoiceSpeech?.speak("Văn bản từ nhãn, cần đối chiếu lại. " + ocrText.value.trim());
-  });
-  const ocrConfirm = document.querySelector("#ocr-confirm");
-  const applyOcr = document.querySelector("#apply-ocr");
-  const clearOcr = document.querySelector("#clear-ocr");
-  const result = document.querySelector("#result-section");
   const resultStatus = document.querySelector("#result-status");
   const productCard = document.querySelector("#product-card");
-  const speakButton = document.querySelector("#speak-result");
   const readingButton = document.querySelector("#reading-toggle");
   const historyOptIn = document.querySelector("#history-opt-in");
   const historyRegion = document.querySelector("#history-region");
@@ -55,7 +32,6 @@
   const watchResults = document.querySelector("#watch-results");
   const watchResultsStatus = document.querySelector("#watch-results-status");
   const watchResultsContent = document.querySelector("#watch-results-content");
-  const ocrWatchPreview = document.querySelector("#ocr-watch-preview");
   const exportSummaryButton = document.querySelector("#export-summary");
 
   const HISTORY_KEY = "labelvoice.recent-lookups.v1";
@@ -89,75 +65,12 @@
     CONFLICTING_EVIDENCE: "Các nguồn cung cấp thông tin khác nhau.",
     NO_EVIDENCE: "Chưa có bằng chứng cho trường này.",
   };
-  const localProducts = new Map();
   let watchTerms = [];
   let ocrWorker = null;
-  let imageUrl = null;
   let ocrBusy = false;
   let imageJob = 0;
   let compareBusy = false;
-  let photoBarcode = "";
-  const photoBarcodeResult = document.querySelector("#photo-barcode-result");
-  const photoBarcodeMessage = document.querySelector("#photo-barcode-message");
-  const photoMode = document.querySelector("#photo-reading-mode");
-  const rereadPhoto = document.querySelector("#reread-label-photo");
-  const cropFrame = document.querySelector(".photo-crop-frame");
-  const cropButton = document.querySelector("#select-photo-region");
-  const cropBox = document.querySelector("#photo-crop-box");
-  const resetCrop = document.querySelector("#reset-photo-region");
-  let cropRegion = null;
-  let cropStart = null;
-  function stopSelectingCrop() {
-    cropFrame.classList.remove("selecting");
-    cropButton.setAttribute("aria-pressed", "false");
-    cropStart = null;
-  }
-  cropButton.addEventListener("click", () => {
-    if (!imageUrl || ocrBusy) return;
-    const active = cropButton.getAttribute("aria-pressed") !== "true";
-    cropFrame.classList.toggle("selecting", active);
-    cropButton.setAttribute("aria-pressed", String(active));
-    if (active) cropFrame.scrollIntoView({block:"center",behavior:"instant"});
-    ocrStatus.textContent = active ? "Kéo khung trên ảnh quanh riêng đoạn chữ cần đọc." : "Đã tắt chọn vùng.";
-  });
-  function cropPoint(event) {
-    const bounds = preview.getBoundingClientRect();
-    return { x:Math.max(0,Math.min(1,(event.clientX-bounds.left)/bounds.width)), y:Math.max(0,Math.min(1,(event.clientY-bounds.top)/bounds.height)) };
-  }
-  cropFrame.addEventListener("pointerdown", (event) => {
-    if (!cropFrame.classList.contains("selecting")) return;
-    event.preventDefault();
-    cropStart = cropPoint(event);
-    cropFrame.setPointerCapture(event.pointerId);
-  });
-  cropFrame.addEventListener("pointermove", (event) => {
-    if (!cropStart) return;
-    const point = cropPoint(event);
-    cropRegion = { x:Math.min(point.x,cropStart.x), y:Math.min(point.y,cropStart.y), w:Math.abs(point.x-cropStart.x), h:Math.abs(point.y-cropStart.y) };
-    cropBox.hidden = false;
-    Object.assign(cropBox.style,{left:cropRegion.x*100+"%",top:cropRegion.y*100+"%",width:cropRegion.w*100+"%",height:cropRegion.h*100+"%"});
-  });
-  cropFrame.addEventListener("pointerup", () => {
-    if (!cropStart) return;
-    stopSelectingCrop();
-    if (!cropRegion || cropRegion.w<0.03 || cropRegion.h<0.03) { cropRegion=null;cropBox.hidden=true; return; }
-    photoMode.value = "text";
-    resetCrop.hidden = false;
-    recognize(imageInput.files?.[0], true);
-  });
-  cropFrame.addEventListener("pointercancel", stopSelectingCrop);
-  resetCrop.addEventListener("click", () => { cropRegion=null;cropBox.hidden=true;resetCrop.hidden=true;stopSelectingCrop(); });
-  document.querySelector("#lookup-photo-barcode").addEventListener("click", () => {
-    if (!validGtin(photoBarcode)) return;
-    document.querySelector("#gtin-input").value = photoBarcode;
-    document.querySelector("#lookup-form").requestSubmit();
-  });
-  rereadPhoto.addEventListener("click", () => recognize(imageInput.files?.[0], true));
-  const readPhotoText = document.querySelector("#read-photo-text");
-  readPhotoText.addEventListener("click", () => {
-    photoMode.value = "text";
-    recognize(imageInput.files?.[0], true);
-  });
+  let photoTranscript = "";
 
   async function decodePhotoBarcode(image) {
     let z = window.ZXing;
@@ -171,18 +84,30 @@
     const reader = new z.MultiFormatReader();
     const regions = [[0,0,1,1], [0.15,0.15,0.7,0.7]];
     for (const y of [0,0.25,0.5]) for (const x of [0,0.25,0.5]) regions.push([x,y,0.5,0.5]);
-    for (const [x,y,w,h] of regions) {
-      const canvas = document.createElement("canvas");
-      const scale = Math.min(2, 1600 / (image.naturalWidth * w));
-      canvas.width = Math.round(image.naturalWidth*w*scale);
-      canvas.height = Math.round(image.naturalHeight*h*scale);
-      canvas.getContext("2d").drawImage(image,image.naturalWidth*x,image.naturalHeight*y,image.naturalWidth*w,image.naturalHeight*h,0,0,canvas.width,canvas.height);
-      try {
-        const bitmap = new z.BinaryBitmap(new z.HybridBinarizer(new z.HTMLCanvasElementLuminanceSource(canvas)));
-        const code = reader.decode(bitmap,hints).getText();
-        if (validGtin(code)) return code;
-      } catch { /* Try another image region; QR links are deliberately excluded. */ }
-      await new Promise((resolve) => setTimeout(resolve,0));
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    for (const [x, y, w, h] of regions) {
+      const sourceWidth = image.naturalWidth * w;
+      const sourceHeight = image.naturalHeight * h;
+      const scale = Math.min(2, 1600 / Math.max(sourceWidth, sourceHeight));
+      const width = Math.max(1, Math.round(sourceWidth * scale));
+      const height = Math.max(1, Math.round(sourceHeight * scale));
+      for (const sideways of [false, true]) {
+        canvas.width = sideways ? height : width;
+        canvas.height = sideways ? width : height;
+        if (sideways) {
+          context.translate(height, 0);
+          context.rotate(Math.PI / 2);
+        }
+        context.drawImage(image, image.naturalWidth * x, image.naturalHeight * y,
+          sourceWidth, sourceHeight, 0, 0, width, height);
+        try {
+          const bitmap = new z.BinaryBitmap(new z.HybridBinarizer(new z.HTMLCanvasElementLuminanceSource(canvas)));
+          const code = reader.decode(bitmap, hints).getText();
+          if (validGtin(code)) return code;
+        } catch { /* Try the other orientation or region. */ }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
     return "";
   }
@@ -391,7 +316,6 @@
         if (saved !== null) watchStorageStatus.textContent = "Đã xóa cụm từ “" + term + "”. " + (saved ? "Danh sách còn lại được lưu trên thiết bị." : "Danh sách còn lại chỉ giữ trong phiên này.");
         renderWatchList();
         renderWatchResults();
-        renderOcrWatchPreview();
       });
       row.append(remove);
       watchList.append(row);
@@ -399,7 +323,6 @@
     watchEmpty.hidden = watchTerms.length > 0;
     clearWatchList.disabled = watchTerms.length === 0;
     renderWatchResults();
-    renderOcrWatchPreview();
   }
 
   const watchFieldKeys = ["ingredients_text", "allergens", "may_contain_allergens", "nutrition"];
@@ -450,7 +373,7 @@
       return;
     }
     if (!matches.length) {
-      watchResultsStatus.textContent = "Chưa tìm thấy cụm từ trùng trong văn bản thành phần, dị ứng hoặc dinh dưỡng hiện có. Bạn có thể dùng OCR để dò nội dung trên bao bì.";
+      watchResultsStatus.textContent = "Chưa tìm thấy cụm từ trùng trong văn bản thành phần, dị ứng hoặc dinh dưỡng hiện có.";
       return;
     }
 
@@ -464,21 +387,6 @@
       list.append(item);
     }
     watchResultsContent.append(list);
-  }
-
-  function renderOcrWatchPreview() {
-    const text = ocrText.value.trim();
-    if (!watchTerms.length || !text) {
-      ocrWatchPreview.hidden = true;
-      ocrWatchPreview.textContent = "";
-      return;
-    }
-    const matches = matchingTerms(text);
-    ocrWatchPreview.hidden = false;
-    const textType = imageUrl ? "đoạn OCR" : "đoạn văn bản bạn nhập";
-    ocrWatchPreview.textContent = matches.length
-      ? "Cụm từ trùng trong " + textType + ": " + matches.join(", ") + ". Văn bản chưa được xác minh; hãy đối chiếu với bao bì."
-      : "Chưa tìm thấy cụm từ trùng trong " + textType + ". Điều đó không xác nhận chúng vắng mặt trên bao bì.";
   }
 
   function initializeWatchList() {
@@ -543,7 +451,6 @@
 
     const observer = new MutationObserver(renderWatchResults);
     observer.observe(productCard, { childList: true, subtree: true });
-    ocrText.addEventListener("input", renderOcrWatchPreview);
   }
 
   function exportProductSummary() {
@@ -617,201 +524,15 @@
     const names = [];
     if (refs.some((ref) => String(ref).startsWith("off:"))) names.push("Open Food Facts");
     const hasVinamilk = refs.some((ref) => String(ref).startsWith("curated:https://www.vinamilk.com.vn/"));
+    const hasLotte = refs.some((ref) => String(ref).startsWith("curated:https://www.lottemart.vn/"));
     if (hasVinamilk) names.push("Vinamilk");
+    if (hasLotte) names.push("LOTTE Mart");
     if (refs.some((ref) => String(ref).startsWith("review:"))
-      || (refs.some((ref) => String(ref).startsWith("curated:")) && !hasVinamilk)) names.push("bản ghi đã rà soát");
+      || (refs.some((ref) => String(ref).startsWith("curated:")) && !hasVinamilk && !hasLotte)) names.push("bản ghi đã rà soát");
     if (refs.some((ref) => String(ref).startsWith("ocr:"))) names.push("văn bản OCR trên thiết bị");
     if (refs.some((ref) => String(ref).startsWith("transcription:"))) names.push("v\u0103n b\u1ea3n nh\u1eadp tr\u00ean thi\u1ebft b\u1ecb");
     if (!names.length) names.push("bản ghi thử nghiệm");
     return [...new Set(names)].join(" · ");
-  }
-
-  function renderEvidenceCard(key, field, gtin) {
-    const card = make("article", "evidence-item");
-    card.dataset.field = key;
-    card.append(make("h3", "", labels[key] || key));
-    const state = field && states[field.evidence_state] ? field.evidence_state : "UNKNOWN";
-    if (state === "CONFLICT" && Array.isArray(field.alternatives)) {
-      const selected = field.alternatives.find((entry) => String(entry.source_ref).startsWith("curated:https://www.vinamilk.com.vn/"));
-      const mainValue = selected?.value ?? field.alternatives.find((entry) => entry.value)?.value;
-      card.append(make("span", "evidence-state " + (selected ? "present" : "conflict"), selected ? "Theo Vinamilk" : "Thông tin khác nhau"));
-      const rawValue = fieldValue({ value: mainValue });
-      const percent = (rawValue.match(/\((\d+(?:[,.]\d+)?)\s*%\)/)?.[1] || rawValue.match(/(\d+(?:[,.]\d+)?)\s*%/)?.[1])?.replace(".", ",");
-      const readableValue = key === "ingredients_text" && selected && /sữa/i.test(rawValue) && /natri\s+selenit/i.test(rawValue) && percent
-        ? `Sữa tươi chiếm ${percent}%. Có chất ổn định, vitamin A, D3 và selen.`
-        : rawValue;
-      card.append(make("p", "evidence-value", readableValue || "Các nguồn ghi thông tin khác nhau."));
-      card.dataset.speechText = key === "ingredients_text" && selected && /sữa/i.test(readableValue)
-        ? readableValue.replace(/\((\d+(?:[,.]\d+)?)\s*%\)/, "$1 phần trăm")
-        : readableValue;
-      const details = document.createElement("details");
-      details.className = "source-details";
-      details.append(make("summary", "", "Xem thông tin từ từng nguồn"));
-      const list = make("ul", "plain-difference-list");
-      for (const alternative of field.alternatives) {
-        list.append(make("li", "", sourceName([alternative.source_ref]) + ": " + (fieldValue({ value: alternative.value }) || "Không có giá trị cụ thể")));
-      }
-      details.append(list);
-      card.append(details);
-    } else {
-      card.append(make("span", "evidence-state " + state.toLowerCase(), states[state]));
-      const value = fieldValue(field);
-      card.append(make("p", "evidence-value" + (value ? "" : " muted"), value || "Chưa có thông tin trong dữ liệu hiện tại."));
-      card.dataset.speechText = value;
-    }
-    const source = make("p", "evidence-source", "Nguồn: " + sourceName(field && field.source_refs));
-    if (Array.isArray(field?.source_refs) && field.source_refs.some((ref) => String(ref).startsWith("off:"))) {
-      const link = document.createElement("a");
-      link.href = "https://world.openfoodfacts.org/product/" + encodeURIComponent(gtin);
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = "Xem bản ghi nguồn";
-      source.append(document.createTextNode(" · "), link);
-    }
-    const manufacturerRef = field?.source_refs?.find((ref) =>
-      String(ref).startsWith("curated:https://www.vinamilk.com.vn/")
-    );
-    if (manufacturerRef) {
-      const link = document.createElement("a");
-      link.href = String(manufacturerRef).slice("curated:".length);
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = "Xem trang Vinamilk";
-      source.append(document.createTextNode(" · "), link);
-    }
-    card.append(source);
-    for (const warning of field?.warnings || []) {
-      if (warning !== "CONFLICTING_EVIDENCE" && warning !== "NO_EVIDENCE" && warnings[warning]) {
-        card.append(make("p", "evidence-warning", warnings[warning]));
-      }
-    }
-    return card;
-  }
-
-  function renderLocalProduct(product, code) {
-    const card = productCard;
-    card.replaceChildren();
-    const title = productNameField(product.fields);
-    card.append(make("p", "product-name", fieldValue(title) || "Bản xem nhãn trên thiết bị"));
-    const meta = make("div", "product-meta");
-    meta.append(make("span", "tag", "Mã " + code));
-    meta.append(make("span", "tag", product.data_mode === "local_review_overlay" ? "B\u1ea3n xem c\u00f3 ghi ch\u00fa \u00b7 ch\u1ec9 tr\u00ean thi\u1ebft b\u1ecb" : "B\u1ea3n xem nh\u00e3n \u00b7 ch\u1ec9 tr\u00ean thi\u1ebft b\u1ecb"));
-    card.append(meta);
-    card.append(make("p", "identity-note", "Đối chiếu với bao bì thực tế. OCR hoặc văn bản nhập là bản chép hỗ trợ, không phải xác nhận của nhà sản xuất."));
-    const list = make("div", "evidence-list");
-    for (const key of ["ingredients_text", "allergens", "may_contain_allergens", "nutrition", "quantity"]) {
-      const field = product.fields[key];
-      if (!field || field.evidence_state === "UNKNOWN") continue;
-      const hasValue = fieldValue(field) || (field.alternatives || []).some((entry) => fieldValue({value:entry.value}));
-      if (!hasValue) continue;
-      list.append(renderEvidenceCard(key, field, code));
-    }
-    card.append(list);
-    const details = document.createElement("details");
-    details.className = "source-details";
-    details.append(make("summary", "", "Thông tin nguồn và thời điểm"));
-    const info = make("div", "source-info");
-    info.append(make("p", "", "Mã nhận dạng: " + code));
-    info.append(make("p", "local-only-note", "Bản xem chỉ nằm trong bộ nhớ của tab này. Ảnh và văn bản không được gửi lên máy chủ."));
-    info.append(make("p", "", product.source_license || "Nội dung chỉ dùng trong bản xem trên thiết bị."));
-    details.append(info);
-    card.append(details);
-    card.append(make("p", "safety-reminder", "Hãy kiểm tra nhãn trên bao bì thực tế. Thông tin thiếu, OCR chưa xác minh hoặc xung đột không thể dùng để kết luận sản phẩm an toàn hay phù hợp với bạn."));
-    window.LabelVoiceState = { product, gtin: code, localOnly: true, speechText: speechFor(product) };
-    document.querySelector("#result-section").hidden = false;
-    document.querySelector("#speak-result").disabled = false;
-    const hasConflicts = Object.values(product.fields || {}).some((field) => field?.evidence_state === "CONFLICT");
-    resultStatus.textContent = "Đã cập nhật bản xem trên thiết bị. Văn bản mới vẫn chưa được xác minh."
-      + (hasConflicts ? " Các trường có dữ liệu khác nhau được giữ ở trạng thái xung đột." : " Dữ liệu nguồn hiện có được giữ nguyên.");
-    localProducts.set(code, product);
-    card.dataset.mode = product.data_mode;
-    result.scrollIntoView({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-  }
-
-  function speechFor(product) {
-    const title = fieldValue(productNameField(product.fields));
-    const parts = title ? [title] : [];
-    for (const key of ["ingredients_text", "quantity", "allergens", "may_contain_allergens", "nutrition"]) {
-      const field = product.fields?.[key];
-      if (!field || field.evidence_state === "UNKNOWN") continue;
-      const alternative = field.evidence_state === "CONFLICT"
-        ? field.alternatives?.find((entry) => String(entry.source_ref).startsWith("curated:https://www.vinamilk.com.vn/"))
-          || field.alternatives?.find((entry) => entry.value)
-        : null;
-      const value = fieldValue({ value: alternative?.value ?? field.value });
-      if (!value) continue;
-      if (key === "nutrition" && field.value && typeof field.value === "object") {
-        const nutrients = [
-          ["energy-kcal", "Năng lượng", "kcal"],
-          ["proteins", "chất đạm", "g"],
-          ["fat", "chất béo", "g"],
-          ["carbohydrates", "chất bột đường", "g"],
-          ["salt", "muối", "g"],
-        ];
-        const rows = nutrients.map(([nutrient, label, unit]) => {
-          const amount = field.value[`${nutrient}_100g`] ?? field.value[`${nutrient}_100ml`] ?? field.value[nutrient];
-          return amount === undefined ? "" : `${label} ${amount} ${field.value[`${nutrient}_unit`] || unit}`;
-        }).filter(Boolean);
-        if (rows.length) {
-          const basis = field.value["energy-kcal_100ml"] !== undefined ? "trên 100 mililít" : "trên 100 gam";
-          parts.push(`Dinh dưỡng: ${rows.join("; ")} ${basis}.`);
-        }
-        continue;
-      }
-      if (key === "ingredients_text" && alternative && /sữa/i.test(value) && /natri\s+selenit/i.test(value)) {
-        const percent = (value.match(/\((\d+(?:[,.]\d+)?)\s*%\)/)?.[1] || value.match(/(\d+(?:[,.]\d+)?)\s*%/)?.[1])?.replace(".", ",");
-        const milkAmount = percent ? `sữa tươi chiếm ${percent}%` : "sữa tươi";
-        parts.push(`Theo Vinamilk, thành phần chính là ${milkAmount}; có chất ổn định, vitamin A và D3, cùng selen.`);
-        continue;
-      }
-      parts.push(`${labels[key] || key}: ${value}.`);
-    }
-    if (Object.values(product.fields || {}).some((field) => field?.evidence_state === "CONFLICT")) {
-      parts.push("Một số nguồn ghi khác nhau. Hãy đối chiếu nhãn trên hộp.");
-    }
-    parts.push("Nếu bạn bị dị ứng, hãy kiểm tra nhãn trên hộp.");
-    return parts.join(". ");
-  }
-
-  function addOcrEvidence(prior, key, value, sourceRef, timestamp, verificationWarning) {
-    const refs = Array.isArray(prior?.source_refs) ? prior.source_refs.slice() : [];
-    const warningsList = Array.isArray(prior?.warnings) ? prior.warnings.filter((item) => item !== "NO_EVIDENCE") : [];
-    const alternatives = Array.isArray(prior?.alternatives) ? prior.alternatives.slice() : [];
-    const oldValue = fieldValue(prior);
-    refs.push(sourceRef);
-    if (!warningsList.includes(verificationWarning)) warningsList.push(verificationWarning);
-    if (prior?.evidence_state === "CONFLICT" || (oldValue && oldValue.trim() !== value.trim())) {
-      if (oldValue && prior.evidence_state !== "CONFLICT") alternatives.push({ value: prior.value, state: prior.evidence_state, source_ref: refs.find((ref) => ref !== sourceRef) || "source:unknown" });
-      alternatives.push({ value, state: key === "may_contain_allergens" ? "MAY_CONTAIN" : "PRESENT", source_ref: sourceRef });
-      if (!warningsList.includes("CONFLICTING_EVIDENCE")) warningsList.push("CONFLICTING_EVIDENCE");
-      return { value: null, evidence_state: "CONFLICT", source_refs: refs, observed_at: null, warnings: warningsList, alternatives };
-    }
-    return {
-      value: oldValue ? prior.value : value,
-      evidence_state: oldValue ? prior.evidence_state : (key === "may_contain_allergens" ? "MAY_CONTAIN" : "PRESENT"),
-      source_refs: refs,
-      observed_at: prior?.observed_at || timestamp,
-      warnings: warningsList,
-      alternatives,
-    };
-  }
-
-  function makeUnknownProduct(code) {
-    const data = {};
-    for (const key of fields) data[key] = { value: null, evidence_state: "UNKNOWN", source_refs: [], observed_at: null, warnings: [], alternatives: [] };
-    return {
-      gtin: code,
-      resolver_version: "local-ocr-view-1",
-      data_mode: "local_ocr",
-      local_only: true,
-      fields: data,
-      source_license: "N\u1ed9i dung OCR ho\u1eb7c v\u0103n b\u1ea3n nh\u1eadp ch\u1ec9 d\u00f9ng trong b\u1ed9 nh\u1edb c\u1ee7a tab hi\u1ec7n t\u1ea1i; kh\u00f4ng ph\u1ea3i b\u1ea3n ghi c\u1ee7a nh\u00e0 s\u1ea3n xu\u1ea5t.",
-    };
-  }
-
-  function updateApply() {
-    listenLabelText.disabled = ocrBusy || !ocrText.value.trim();
-    applyOcr.disabled = ocrBusy || !ocrConfirm.checked || !ocrText.value.trim();
   }
 
   async function getWorker() {
@@ -841,219 +562,129 @@
     return ocrWorker;
   }
 
-  async function recognize(file, preserveCrop = false) {
-    if (!file) return;
-    const job = ++imageJob;
-    let decoded = false;
-    rereadPhoto.disabled=true;cropButton.disabled=true;readPhotoText.disabled=true;
-    draftRegion.hidden=true;draftRegion.open=false;draftText.textContent="";
-    if (!preserveCrop) { cropRegion=null;cropBox.hidden=true;resetCrop.hidden=true; }
-    stopSelectingCrop();
-    workspace.hidden = false;
-    imageButton.setAttribute("aria-expanded", "true");
-    manualTextButton.setAttribute("aria-expanded", "true");
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
-    imageUrl = null;
-    preview.removeAttribute("src");
-    preview.hidden = true;
-    workspace.classList.add("manual-only");
-    ocrText.value = "";
-    photoBarcode = "";
-    photoBarcodeResult.hidden = true;
-    renderOcrWatchPreview();
-    ocrConfirm.checked = false;
-    updateApply();
-    if (!file.type.startsWith("image/")) {
-      ocrStatus.textContent = "Tệp này không phải ảnh. Hãy chọn ảnh JPG, PNG, WebP hoặc định dạng được trình duyệt hỗ trợ.";
+  async function readPhotoText(image, job) {
+    const worker = await getWorker();
+    if (job !== imageJob) {
+      if (ocrWorker === worker) ocrWorker = null;
+      await worker.terminate();
+      return "";
+    }
+    await worker.setParameters({ tessedit_pageseg_mode: "6" });
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(2.5, 2000 / image.naturalWidth, 3000 / image.naturalHeight);
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const score = ({ data }) => {
+      const lettersAndDigits = (data.text || "").match(/[\p{L}\p{N}]/gu)?.length || 0;
+      return lettersAndDigits >= 8 ? Number(data.confidence) || 0 : 0;
+    };
+    let answer = await worker.recognize(canvas);
+    if (job !== imageJob) return "";
+    if (score(answer) < 75) {
+      ocrStatus.textContent = "Đang đọc lại ảnh…";
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const luminance = pixels.data[i] * 0.299 + pixels.data[i + 1] * 0.587 + pixels.data[i + 2] * 0.114;
+        const gray = (luminance - 128) * 1.15 + 128;
+        pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = gray;
+      }
+      context.putImageData(pixels, 0, 0);
+      await worker.setParameters({ tessedit_pageseg_mode: "11" });
+      const retry = await worker.recognize(canvas);
+      if (job !== imageJob) return "";
+      if (score(retry) > score(answer)) answer = retry;
+    }
+    return score(answer) >= 70 ? answer.data.text.trim() : "";
+  }
+
+  async function recognize(file) {
+    if (!file || ocrBusy) return;
+    photoTranscript = "";
+    photoListen.hidden = true;
+    ocrStatus.hidden = false;
+    if (file.type && !file.type.startsWith("image/")) {
+      ocrStatus.textContent = "Hãy chọn một tệp ảnh.";
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      ocrStatus.textContent = "Ảnh lớn hơn 12 MB. Hãy chọn ảnh nhỏ hơn để xử lý nhanh trên thiết bị.";
-      imageInput.value = "";
+      ocrStatus.textContent = "Hãy chọn ảnh nhỏ hơn 12 MB.";
       return;
     }
-    imageUrl = URL.createObjectURL(file);
-    preview.src = imageUrl;
-    preview.hidden = false;
-    workspace.classList.remove("manual-only");
+
+    const job = ++imageJob;
+    const imageUrl = URL.createObjectURL(file);
     ocrBusy = true;
-    workspace.setAttribute("aria-busy", "true");
-    imageButton.disabled = true;
-    manualTextButton.disabled = true;
-    clearOcr.disabled = false;
-    clearOcr.textContent = "Hủy đọc ảnh";
-    rereadPhoto.disabled = true;
-    readPhotoText.disabled = true;
-    cropButton.disabled = true;
-    updateApply();
-    ocrStatus.textContent = "Ảnh vẫn ở trên thiết bị này. Đang chuẩn bị bộ đọc tiếng Việt…";
+    photoButton.disabled = true;
+    ocrStatus.textContent = "Đang đọc ảnh…";
     try {
       const image = new Image();
       image.src = imageUrl;
       await image.decode();
       if (job !== imageJob) return;
-      decoded = true;
-      if (photoMode.value === "auto") {
-        ocrStatus.textContent = "Đang tìm mã vạch trên ảnh…";
-        const code = await decodePhotoBarcode(image);
-        if (job !== imageJob) return;
-        photoBarcode = code;
-        if (photoBarcode) {
-          photoBarcodeMessage.textContent = `Đã đọc được mã ${photoBarcode}. Đang tra cứu sản phẩm.`;
-          photoBarcodeResult.hidden = false;
-          ocrStatus.textContent = "Đã tìm thấy mã vạch. Đang mở thông tin sản phẩm. Bạn vẫn có thể bấm Đọc chữ trong ảnh này.";
-          document.querySelector("#lookup-photo-barcode").click();
-          return;
-        }
-      }
-      const worker = await getWorker();
-      if (job !== imageJob) { await worker.terminate(); if (ocrWorker === worker) ocrWorker=null; return; }
-      await worker.setParameters({ tessedit_pageseg_mode: "6" });
-      const region = cropRegion || {x:0,y:0,w:1,h:1};
-      const canvas = document.createElement("canvas");
-      const scale = Math.min(2.5, 2000/(image.naturalWidth*region.w), 3000/(image.naturalHeight*region.h));
-      canvas.width = Math.max(1,Math.round(image.naturalWidth*region.w*scale));
-      canvas.height = Math.max(1,Math.round(image.naturalHeight*region.h*scale));
-      const context = canvas.getContext("2d");
-      context.drawImage(image,image.naturalWidth*region.x,image.naturalHeight*region.y,image.naturalWidth*region.w,image.naturalHeight*region.h,0,0,canvas.width,canvas.height);
-      let answer = await worker.recognize(canvas);
+      const code = await decodePhotoBarcode(image);
       if (job !== imageJob) return;
-      if (Number(answer?.data?.confidence) < 75) {
-      ocrStatus.textContent = "Đang thử cách đọc khác để nhận chữ tốt hơn…";
-      const pixels = context.getImageData(0,0,canvas.width,canvas.height);
-      for (let i=0;i<pixels.data.length;i+=4) {
-        const gray = Math.max(0,Math.min(255,((pixels.data[i]*0.299+pixels.data[i+1]*0.587+pixels.data[i+2]*0.114)-128)*1.15+128));
-        pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=gray;
+      let lookup = null;
+      if (code) {
+        document.querySelector("#gtin-input").value = code;
+        lookup = window.LabelVoiceRuntime.lookupProduct(code, { revealResult: true }).catch(() => null);
       }
-      context.putImageData(pixels,0,0);
-      await worker.setParameters({ tessedit_pageseg_mode: "11" });
-      const retry = await worker.recognize(canvas);
+      const text = await readPhotoText(image, job).catch(() => "");
       if (job !== imageJob) return;
-      if (Number(retry?.data?.confidence) > Number(answer?.data?.confidence)) answer=retry;
+      if (text && (!code || text.replace(/\D/g, "") !== code || /\p{L}/u.test(text))) {
+        photoTranscript = text;
+        photoListen.hidden = false;
+        ocrStatus.hidden = true;
+        return;
       }
-      const rawText = (answer?.data?.text || "").trim();
-      workspace.dataset.ocrConfidence = String(Number(answer?.data?.confidence) || 0);
-      const reliable = Number(answer?.data?.confidence) >= 70 && rawText.replace(/[^\p{L}\p{N}]/gu, "").length >= 8;
-      ocrText.value = reliable ? rawText : "";
-      if (!reliable && rawText && Number(answer?.data?.confidence)>=35) {
-        draftText.textContent=rawText;draftRegion.hidden=false;
+
+      const product = await lookup;
+      if (job !== imageJob) return;
+      const state = window.LabelVoiceState;
+      const currentProduct = product && state?.product === product;
+      const reading = currentProduct
+        ? window.LabelVoiceRuntime.ingredientReading(product.fields.ingredients_text)
+        : null;
+      const speech = currentProduct && state.beforeEating ? [state.beforeEating] : [];
+      if (reading) {
+        const note = reading.conflict ? " Các nguồn ghi khác nhau. Hãy đối chiếu nhãn." : "";
+        speech.push(`Thành phần theo ${reading.source}. ${reading.text}${note}`);
       }
-      renderOcrWatchPreview();
-      ocrConfirm.checked = false;
-      updateApply();
-      ocrStatus.textContent = ocrText.value
-        ? "Đã nhận được chữ. Bấm Nghe chữ trên nhãn. Nếu có chữ sai, bạn có thể sửa trong ô."
-        : draftRegion.hidden
-          ? "Bộ đọc chưa nhận được đoạn chữ có thể dùng. Bạn có thể chọn riêng vùng chữ rồi đọc lại, chọn ảnh khác hoặc nhập nội dung vào ô bên dưới."
-          : "Bộ đọc còn chưa chắc một số chữ, đã thử hai cách nhận dạng. Bạn có thể xem bản chép tạm bên dưới để sửa, hoặc chọn riêng vùng chữ rồi đọc lại.";
-      if (ocrText.value) listenLabelText.focus();
+      if (speech.length) window.LabelVoiceSpeech?.speak(speech.join(" "));
+      if (code) ocrStatus.hidden = true;
+      else ocrStatus.textContent = "Chưa đọc rõ ảnh. Hãy thử chụp gần hơn.";
     } catch {
-      if (job !== imageJob) return;
-      ocrStatus.textContent = "Không thể khởi chạy OCR cục bộ. Hãy tải lại trang hoặc nhập nội dung từ nhãn bằng tay.";
+      if (job === imageJob) ocrStatus.textContent = "Không mở được ảnh. Hãy thử chọn ảnh khác.";
     } finally {
-      if (job !== imageJob) return;
-      ocrBusy = false;
-      workspace.removeAttribute("aria-busy");
-      imageButton.disabled = false;
-      manualTextButton.disabled = false;
-      clearOcr.disabled = false;
-      clearOcr.textContent = "Đóng và xóa ảnh";
-      rereadPhoto.disabled = !decoded;
-      readPhotoText.disabled = !decoded;
-      cropButton.disabled = !decoded;
-      updateApply();
+      URL.revokeObjectURL(imageUrl);
+      if (job === imageJob) {
+        ocrBusy = false;
+        photoButton.disabled = false;
+      }
     }
   }
 
-  async function clearImage() {
-    imageJob += 1;
-    ocrBusy = false;
-    const oldWorker = ocrWorker;
-    ocrWorker = null;
-    draftRegion.hidden=true;draftRegion.open=false;draftText.textContent="";
-    cropRegion=null;cropBox.hidden=true;resetCrop.hidden=true;stopSelectingCrop();
-    rereadPhoto.disabled=true;cropButton.disabled=true;readPhotoText.disabled=true;
-    if (oldWorker) await oldWorker.terminate().catch(()=>{});
-    imageButton.disabled=false;manualTextButton.disabled=false;
-    clearOcr.disabled=false;clearOcr.textContent="Đóng và xóa ảnh";
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
-    imageUrl = null;
-    preview.removeAttribute("src");
-    preview.hidden = true;
-    workspace.classList.remove("manual-only");
-    imageInput.value = "";
-    photoBarcode = "";
-    photoBarcodeResult.hidden = true;
-    ocrText.value = "";
-    renderOcrWatchPreview();
-    ocrConfirm.checked = false;
-    workspace.hidden = true;
-    workspace.removeAttribute("aria-busy");
-    imageButton.setAttribute("aria-expanded", "false");
-    manualTextButton.setAttribute("aria-expanded", "false");
-    ocrStatus.textContent = "";
-    updateApply();
-  }
-
-  function applyOcrEvidence() {
-    const value = ocrText.value.trim();
-    const mainInput = document.querySelector("#gtin-input");
-    const current = window.LabelVoiceState;
-    const enteredCode = mainInput.value.trim();
-    const code = validGtin(enteredCode) ? enteredCode : (validGtin(current?.gtin || "") ? current.gtin : "");
-    if (!value) {
-      ocrStatus.textContent = "Hãy nhập hoặc sửa văn bản trước khi thêm.";
-      return;
+  photoButton.addEventListener("click", () => imageInput.click());
+  photoListen.addEventListener("click", () => {
+    if (photoTranscript) {
+      window.LabelVoiceSpeech?.speak("Chữ nhận dạng từ ảnh. " + photoTranscript, undefined, { deviceOnly: true });
     }
-    if (!validGtin(code)) {
-      ocrStatus.textContent = "Hãy nhập mã vạch hợp lệ ở ô tra cứu trước để gắn văn bản với một sản phẩm trên thiết bị.";
-      mainInput.focus();
-      return;
-    }
-    const product = current?.gtin === code && current.product
-      ? JSON.parse(JSON.stringify(current.product))
-      : (localProducts.get(code) ? JSON.parse(JSON.stringify(localProducts.get(code))) : makeUnknownProduct(code));
-    const key = ocrField.value;
-    const timestamp = new Date().toISOString();
-    product.fields = product.fields || {};
-    const imageBased = Boolean(imageUrl);
-    const sourceRef = (imageBased ? "ocr:local:" : "transcription:local:") + timestamp;
-    const verificationWarning = imageBased ? "OCR_UNVERIFIED" : "USER_TRANSCRIPTION_UNVERIFIED";
-    product.fields[key] = addOcrEvidence(product.fields[key] || makeUnknownProduct(code).fields[key], key, value, sourceRef, timestamp, verificationWarning);
-    product.data_mode = product.data_mode === "open_food_facts" || product.data_mode === "synthetic_fixture" ? "local_review_overlay" : "local_ocr";
-    product.local_only = true;
-    if (product.data_mode === "local_ocr") product.source_license = "N\u1ed9i dung OCR ho\u1eb7c v\u0103n b\u1ea3n nh\u1eadp ch\u1ec9 d\u00f9ng trong b\u1ed9 nh\u1edb c\u1ee7a tab hi\u1ec7n t\u1ea1i; kh\u00f4ng ph\u1ea3i b\u1ea3n ghi c\u1ee7a nh\u00e0 s\u1ea3n xu\u1ea5t.";
-    renderLocalProduct(product, code);
-  }
-
-  imageButton.addEventListener("click", () => imageInput.click());
-  manualTextButton.addEventListener("click", () => {
-    draftRegion.hidden=true;draftRegion.open=false;draftText.textContent="";
-    photoBarcode="";photoBarcodeResult.hidden=true;
-    cropRegion=null;cropBox.hidden=true;resetCrop.hidden=true;stopSelectingCrop();
-    rereadPhoto.disabled=true;cropButton.disabled=true;readPhotoText.disabled=true;
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
-    imageUrl = null;
-    imageInput.value = "";
-    preview.removeAttribute("src");
-    preview.hidden = true;
-    workspace.hidden = false;
-    workspace.classList.add("manual-only");
-    imageButton.setAttribute("aria-expanded", "true");
-    manualTextButton.setAttribute("aria-expanded", "true");
-    ocrConfirm.checked = false;
-    updateApply();
-    ocrStatus.textContent = "Nhập hoặc dán chữ trên nhãn, rồi bấm Nghe chữ trên nhãn.";
-    ocrText.focus();
   });
-  imageInput.addEventListener("change", () => recognize(imageInput.files?.[0]));
-  ocrText.addEventListener("input", updateApply);
-  ocrConfirm.addEventListener("change", updateApply);
-  applyOcr.addEventListener("click", applyOcrEvidence);
-  clearOcr.addEventListener("click", clearImage);
+  imageInput.addEventListener("change", () => {
+    const file = imageInput.files?.[0];
+    imageInput.value = "";
+    recognize(file);
+  });
   window.addEventListener("pagehide", () => {
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
-    if (ocrWorker) ocrWorker.terminate();
+    imageJob += 1;
+    if (ocrWorker) ocrWorker.terminate().catch(() => {});
+    ocrWorker = null;
+    ocrBusy = false;
+    photoButton.disabled = false;
+    ocrStatus.hidden = true;
+    photoTranscript = "";
+    photoListen.hidden = true;
   });
 
   function compareCell(product, key, missingMessage, letter) {
@@ -1109,7 +740,6 @@
   async function fetchForCompare(code) {
     const state = window.LabelVoiceState;
     if (state?.gtin === code && state.product) return { product: state.product, message: "" };
-    if (localProducts.has(code)) return { product: localProducts.get(code), message: "" };
     const controller = new AbortController();
     const timeout = window.setTimeout(()=>controller.abort(),6000);
     try {
@@ -1209,6 +839,7 @@
   });
 
   function addReadButtons() {
+    for (const disclosure of productCard.querySelectorAll("details")) disclosure.open = true;
     for (const card of productCard.querySelectorAll(".evidence-item")) {
       if (card.querySelector(".feature-speak")) continue;
       const key = card.dataset.field || "";
@@ -1218,10 +849,25 @@
         quantity: "Nghe dung tích",
         allergens: "Nghe dị nguyên",
         may_contain_allergens: "Nghe cảnh báo",
+        before_eating: "Nghe lưu ý",
+        serving_suggestion: "Nghe gợi ý món ăn",
       }[key] || "Nghe mục này";
       const button = make("button", "feature-speak", buttonLabel);
       button.type = "button";
       button.dataset.field = key;
+      const speaker = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      speaker.setAttribute("viewBox", "0 0 24 24");
+      speaker.setAttribute("aria-hidden", "true");
+      speaker.classList.add("feature-speak-icon");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", "M4 9v6h4l5 4V5L8 9H4Zm12-.5a5 5 0 0 1 0 7m2.5-9.5a8.5 8.5 0 0 1 0 12");
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "currentColor");
+      path.setAttribute("stroke-width", "1.8");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("stroke-linejoin", "round");
+      speaker.append(path);
+      button.prepend(speaker);
       button.addEventListener("click", () => {
         const title = card.querySelector("h3")?.textContent || "Thông tin sản phẩm";
         const value = card.dataset.speechText

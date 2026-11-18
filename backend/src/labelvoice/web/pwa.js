@@ -2,7 +2,7 @@
   "use strict";
   if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
 
-  navigator.serviceWorker.register("/sw.js", {scope: "/"}).catch(() => {});
+  navigator.serviceWorker.register("/sw.js", {scope: "/", updateViaCache: "none"}).catch(() => {});
 
   let installPrompt = null;
   const installButton = document.querySelector("#install-app");

@@ -29,9 +29,8 @@ AWS services plus optional Secrets Manager for Google voice credentials; AWS CDK
 is tooling. Resources shown are code-defined, not an assertion of live deployment.
 
 The reader starts with large text and slow speech. Scan a barcode or photograph a
-label; photo barcodes are looked up automatically. Listening to photo text needs
-no barcode or confirmation checkbox. Source merging, comparisons and saved history
-remain optional. See the [upgrade and verification notes](docs/ACCESSIBLE_UPGRADE.md).
+label. The app automatically looks up any barcode in the photo. When the photo
+text is unclear, it reads the ingredient information from the lookup when available.
 
 On Android, use **Cài ứng dụng** when the browser offers it, or open the browser
 menu and choose “Thêm vào màn hình chính”. On iPhone, open the site in Safari,
@@ -71,18 +70,36 @@ labels it as a test fixture and never interprets missing data as absence.
 The interface can compare records without scoring them, enlarge evidence text, and
 read fields aloud. Optional recent history is off by default and stores only barcode
 plus timestamp in this browser; clear it from the page. The label photo reader uses
-locally bundled Tesseract.js and a Vietnamese model. Photos are processed in the
-browser; corrected OCR stays marked unverified in a temporary local view and is never
-sent to the API or saved in scan history. See the [third-party notices](backend/src/labelvoice/web/vendor/THIRD_PARTY_NOTICES.md)
-for licenses. A personal watch list can search exact phrases in displayed ingredient,
-allergen, nutrition, and OCR text; it does not make a safety determination and is
-saved in this browser only after opt-in. Product results can also be downloaded as a
-plain-text summary with evidence states and source notes.
+locally bundled Tesseract.js and a Vietnamese model. The browser processes photos
+and reads recognized text with the device voice. See the [third-party notices](backend/src/labelvoice/web/vendor/THIRD_PARTY_NOTICES.md)
+for licenses. A personal watch list can search exact phrases in product ingredient,
+allergen and nutrition records and is saved only after opt-in. Product results can
+also be downloaded as a plain-text summary with evidence states and source notes.
 
 An optional Open Food Facts adapter is disabled by default. When explicitly enabled
 with a real project contact email, it uses conservative request limits and an
 in-memory cache; it is for local testing and does not establish a production-wide
 spend cap.
+
+Product results can include general guidance for older adults from NHS or the
+National Institute on Aging. Drinking water guidance requires a specific product
+category or a manufacturer label. A protein note requires a recorded amount or
+reliable evidence that the product contains fish. Allergen data distinguishes
+declared ingredients from possible traces. Serving suggestions link to a reviewed
+product source or an NHS reference for a known food group.
+
+For local recipe suggestions, set `SPOONACULAR_API_KEY` before starting the
+Python server. The server uses [Spoonacular Find Recipes by Ingredients](https://spoonacular.com/food-api/docs/find-recipes-by-ingredients)
+with predefined terms for supported food groups. Without a key or a matching
+recipe, the app displays its reviewed serving suggestion. Products to buy
+alongside a meal have their own retailer links and barcodes.
+
+In PowerShell, enter the key when prompted in the same window you use to start
+the server.
+
+```powershell
+$env:SPOONACULAR_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Spoonacular API key' -AsSecureString)).Password
+```
 
 Google Cloud Text-to-Speech is also opt-in. It requires the optional dependencies
 in `backend/requirements-tts.txt`, an enabled Cloud Text-to-Speech API, billing,

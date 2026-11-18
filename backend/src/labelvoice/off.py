@@ -19,12 +19,34 @@ from urllib.parse import urlencode, quote, urlparse
 from urllib.request import Request, urlopen
 
 from labelvoice.evidence import Candidate, EvidenceState, SourceKind, resolve_field
-from labelvoice.reviewed import reviewed_fields_for
+from labelvoice.reviewed import LAVIE_GTIN, reviewed_fields_for
 
 
-FIELDS = "code,product_name,product_name_vi,ingredients_text,ingredients_text_vi,allergens,traces,nutriments,last_modified_t,brands,quantity,packaging,countries"
+FIELDS = (
+    "code,product_name,product_name_vi,ingredients_text,ingredients_text_vi,"
+    "allergens,allergens_tags,traces,traces_tags,nutriments,last_modified_t,"
+    "brands,quantity,packaging,countries,categories_tags"
+)
 MAX_RESPONSE_BYTES = 1_048_576
 MAX_CACHE_ITEMS = 500
+PLAIN_WATER_TAGS = {"en:natural-mineral-waters", "en:non-carbonated-waters", "en:spring-waters"}
+ALLERGEN_TAG_LABELS = {
+    "en:milk": "sữa",
+    "en:eggs": "trứng",
+    "en:fish": "cá",
+    "en:crustaceans": "giáp xác (tôm, cua)",
+    "en:molluscs": "động vật thân mềm (mực, sò, nghêu)",
+    "en:peanuts": "đậu phộng (lạc)",
+    "en:nuts": "các loại hạt cây",
+    "en:soybeans": "đậu nành",
+    "en:gluten": "ngũ cốc chứa gluten",
+    "en:sesame-seeds": "mè (vừng)",
+    "en:celery": "cần tây",
+    "en:mustard": "mù tạt",
+    "en:lupin": "đậu lupin",
+    "en:sulphur-dioxide-and-sulphites": "sulfit",
+}
+NO_ALLERGEN_VALUES = {"0", "none", "en:none", "no allergens", "allergens-free"}
 
 
 def _reject_json_constant(value: str):
@@ -119,6 +141,19 @@ def _field(
     return resolve_field([*(other_candidates or []), source_candidate]).as_dict()
 
 
+def _allergen_text(product: dict, key: str) -> str | None:
+    """Prefer readable taxonomy labels while preserving unfamiliar source text."""
+    tags = product.get(f"{key}_tags")
+    if isinstance(tags, list):
+        declared = [tag for tag in tags if isinstance(tag, str) and tag and tag not in NO_ALLERGEN_VALUES]
+        if declared and all(tag in ALLERGEN_TAG_LABELS for tag in declared):
+            return ", ".join(dict.fromkeys(ALLERGEN_TAG_LABELS[tag] for tag in declared))
+    raw = _preferred_text(product.get(key))
+    if raw and raw.casefold() not in NO_ALLERGEN_VALUES:
+        return raw
+    return None
+
+
 def normalize_off_product(
     gtin: str,
     product: dict,
@@ -136,8 +171,8 @@ def normalize_off_product(
     ref = f"off:{gtin}:{modified}" if modified is not None else f"off:{gtin}:unknown-version"
     name = _preferred_text(product.get("product_name_vi"), product.get("product_name"))
     ingredients = _preferred_text(product.get("ingredients_text_vi"), product.get("ingredients_text"))
-    allergens = product.get("allergens")
-    traces = product.get("traces")
+    allergens = _allergen_text(product, "allergens")
+    traces = _allergen_text(product, "traces")
     nutrition = product.get("nutriments")
     brands = _preferred_text(product.get("brands"))
     quantity = _preferred_text(product.get("quantity"))
@@ -145,7 +180,27 @@ def normalize_off_product(
     countries = _preferred_text(product.get("countries"))
     if not isinstance(nutrition, dict) or not nutrition:
         nutrition = None
+    elif gtin == LAVIE_GTIN:
+        # The exact-code manufacturer label lists sodium. Do not present OFF's zero values as measured amounts.
+        nutrition = {
+            key: value for key, value in nutrition.items()
+            if not (key.split("_", 1)[0] in {"sodium", "salt"} and value == 0)
+        }
     reviewed_fields = reviewed_fields or {}
+    categories = product.get("categories_tags")
+    # Only use specific water categories. A general beverage or water tag can also cover flavored drinks.
+    food_group = None
+    if isinstance(categories, list):
+        tags = {tag for tag in categories if isinstance(tag, str)}
+        flavored = any("flavoured" in tag or "flavored" in tag or "sweetened-" in tag for tag in tags)
+        if tags & PLAIN_WATER_TAGS and not flavored:
+            food_group = "plain_water"
+        elif "en:canned-fishes" in tags:
+            food_group = "canned_fish"
+        elif "en:canned-legumes" in tags:
+            food_group = "canned_legumes"
+        elif "en:milks" in tags and tags & {"en:uht-milks", "en:pasteurized-milks", "en:fresh-milks"} and not flavored:
+            food_group = "milk"
     return {
         "schema_version": "3.0",
         "gtin": gtin,
@@ -161,6 +216,8 @@ def normalize_off_product(
                 EvidenceState.MAY_CONTAIN,
             ),
             "nutrition": _field(nutrition, ref, observed_at, reviewed_fields.get("nutrition")),
+            "food_group": _field(food_group, ref, observed_at, reviewed_fields.get("food_group")),
+            "serving_suggestion": resolve_field(reviewed_fields.get("serving_suggestion", [])).as_dict(),
             "brands": _field(brands, ref, observed_at, reviewed_fields.get("brands")),
             "quantity": _field(quantity, ref, observed_at, reviewed_fields.get("quantity")),
             "packaging": _field(packaging, ref, observed_at, reviewed_fields.get("packaging")),

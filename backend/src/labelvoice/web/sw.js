@@ -1,13 +1,13 @@
 "use strict";
 
-const CACHE = "labelvoice-shell-v6";
+const CACHE = "labelvoice-shell-v17";
 const SHELL = [
   "/",
-  "/styles.css?v=20261118-mobile-pwa-v6",
-  "/app.js?v=20261118-mobile-pwa-v6",
-  "/features.js?v=20261118-mobile-pwa-v6",
-  "/speech.js?v=20261118-mobile-pwa-v6",
-  "/pwa.js?v=20261118-mobile-pwa-v6",
+  "/styles.css?v=20261118-mobile-pwa-v17",
+  "/app.js?v=20261118-mobile-pwa-v17",
+  "/features.js?v=20261118-mobile-pwa-v17",
+  "/speech.js?v=20261118-mobile-pwa-v17",
+  "/pwa.js?v=20261118-mobile-pwa-v17",
   "/manifest.webmanifest",
   "/icons/labelvoice.svg",
   "/icons/labelvoice-192.png",
@@ -55,23 +55,24 @@ self.addEventListener("fetch", event => {
   if (request.mode === "navigate") {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, {cache: "no-cache"});
         if (response.ok) (await caches.open(CACHE)).put("/", response.clone());
         return response;
       } catch {
-        return (await caches.match("/")) || Response.error();
+        return (await (await caches.open(CACHE)).match("/")) || Response.error();
       }
     })());
     return;
   }
 
   event.respondWith((async () => {
-    const cached = await caches.match(request, {ignoreSearch: true});
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(request);
     if (cached) return cached;
     try {
       const response = await fetch(request);
       if (response.ok && response.type === "basic") {
-        try { await (await caches.open(CACHE)).put(request, response.clone()); }
+        try { await cache.put(request, response.clone()); }
         catch { /* Keep the live response usable if device storage is full. */ }
       }
       return response;

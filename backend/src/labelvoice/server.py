@@ -17,7 +17,10 @@ from labelvoice.google_tts import (
     SpeechUpstreamUnavailable,
     synthesize_vietnamese,
 )
+from labelvoice.meal_products import MEAL_PRODUCTS, meal_product_for
 from labelvoice.off import OFFConfig, OpenFoodFactsClient
+from labelvoice.recipes import QUERIES, RecipeClient
+from labelvoice.reviewed import reviewed_product_for
 
 
 def _reject_json_constant(value: str):
@@ -28,6 +31,7 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "LabelVoiceLocal/0.1"
     sys_version = ""
     off_client = OpenFoodFactsClient(OFFConfig(False))
+    recipe_client = RecipeClient("")
     web_root = Path(__file__).with_name("web")
     from labelvoice.web_assets import ASSETS as web_assets
 
@@ -57,7 +61,21 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {
                 "status": "ok", "version": __version__, "mode": mode,
                 "speech_cloud_enabled": os.environ.get("LABELVOICE_GOOGLE_TTS_ENABLED", "false").strip().lower() == "true",
+                "recipes_enabled": self.recipe_client.enabled,
             })
+            return
+        if path.startswith("/v1/recipes/"):
+            group = path.removeprefix("/v1/recipes/")
+            if group not in QUERIES:
+                self._send(404, {"code": "UNKNOWN_RECIPE_GROUP"})
+            elif not self.recipe_client.enabled:
+                self._send(503, {"code": "RECIPES_NOT_CONFIGURED"})
+            else:
+                recipes = self.recipe_client.lookup(group)
+                if recipes is None:
+                    self._send(503, {"code": "RECIPES_UNAVAILABLE"})
+                else:
+                    self._send(200, {"source": "spoonacular", "recipes": recipes})
             return
         prefix = "/v1/products/"
         if not path.startswith(prefix):
@@ -76,8 +94,13 @@ class Handler(BaseHTTPRequestHandler):
         if product is None:
             result = self.off_client.lookup(parsed.canonical)
             if result.outcome == "found":
-                self._send(200, result.product)
+                self._send_product(result.product)
                 return
+            if result.outcome == "not_found" or (self.off_client.enabled and parsed.canonical in MEAL_PRODUCTS):
+                reviewed = reviewed_product_for(parsed.canonical)
+                if reviewed is not None:
+                    self._send_product(reviewed)
+                    return
             if result.outcome == "not_found":
                 self._send(404, {"code": "PRODUCT_NOT_FOUND", "message": "Product barcode was not found by Open Food Facts", "data_mode": "open_food_facts"})
                 return
@@ -96,6 +119,10 @@ class Handler(BaseHTTPRequestHandler):
             })
             return
         self._send(200, product)
+
+    def _send_product(self, product: dict) -> None:
+        pairing = meal_product_for(product)
+        self._send(200, {**product, "meal_product": pairing} if pairing else product)
 
     def _serve_web_asset(self, request_path: str, head_only: bool = False) -> None:
         filename = self.web_assets[request_path]
@@ -186,7 +213,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in self.web_assets:
             self._serve_web_asset(path, head_only=True)
             return
-        if path == "/v1/health" or path.startswith("/v1/products/"):
+        if path == "/v1/health" or path.startswith(("/v1/products/", "/v1/recipes/")):
             self.send_response(200 if path == "/v1/health" else 405)
             self.send_header("Content-Length", "0")
             self.send_header("Cache-Control", "no-store")
@@ -212,6 +239,7 @@ def main() -> None:
     cloud_speech_enabled = os.environ.get("LABELVOICE_GOOGLE_TTS_ENABLED", "false").strip().lower() == "true"
     if public_demo and (Handler.off_client.enabled or cloud_speech_enabled):
         raise SystemExit("Public demo only supports synthetic fixtures with Open Food Facts and cloud speech disabled")
+    Handler.recipe_client = RecipeClient("" if public_demo else os.environ.get("SPOONACULAR_API_KEY", ""))
     server = ThreadingHTTPServer((host, port), Handler)
     mode = "fixtures + opt-in OFF" if Handler.off_client.enabled else "synthetic fixtures only"
     print(f"LabelVoice local demo listening on http://{host}:{port} ({mode})", flush=True)

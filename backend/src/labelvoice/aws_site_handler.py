@@ -46,7 +46,7 @@ def handler(event, context):
     # before base64 encoding so OCR downloads fit Lambda's synchronous payload.
     accepts_gzip = any(part.strip().lower() == "gzip" for part in
                        request_headers.get("accept-encoding", "").split(","))
-    binary = filename.endswith(".gz")
+    binary = filename.endswith((".gz", ".png", ".wasm"))
     if len(data) > 256_000 and not binary and accepts_gzip:
         data = gzip.compress(data, mtime=0)
         headers["Content-Encoding"] = "gzip"

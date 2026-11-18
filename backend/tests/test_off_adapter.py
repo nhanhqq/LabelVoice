@@ -80,6 +80,36 @@ class OFFAdapterTests(unittest.TestCase):
             self.assertEqual("UNKNOWN", field["evidence_state"])
             self.assertIsNone(field["value"])
 
+    def test_allergen_taxonomy_keeps_declared_and_trace_claims_separate(self):
+        fields = normalize_off_product(GTIN, {
+            "code": GTIN,
+            "allergens_tags": ["en:fish", "en:soybeans", "en:fish"],
+            "traces_tags": ["en:eggs"],
+            "categories_tags": ["en:canned-fishes"],
+        })["fields"]
+        self.assertEqual(("PRESENT", "cá, đậu nành"), (fields["allergens"]["evidence_state"], fields["allergens"]["value"]))
+        self.assertEqual(("MAY_CONTAIN", "trứng"), (fields["may_contain_allergens"]["evidence_state"], fields["may_contain_allergens"]["value"]))
+        self.assertEqual("canned_fish", fields["food_group"]["value"])
+        self.assertIsNone(fields["serving_suggestion"]["value"])
+
+    def test_none_tags_are_not_positive_allergen_claims(self):
+        fields = normalize_off_product(GTIN, {
+            "code": GTIN, "allergens": "none", "allergens_tags": ["en:none"], "traces_tags": [],
+        })["fields"]
+        self.assertEqual("UNKNOWN", fields["allergens"]["evidence_state"])
+        self.assertEqual("UNKNOWN", fields["may_contain_allergens"]["evidence_state"])
+
+    def test_meal_groups_require_specific_categories(self):
+        for categories, expected in (
+            (["en:milks", "en:uht-milks"], "milk"),
+            (["en:milks", "en:uht-milks", "en:flavoured-milks"], None),
+            (["en:canned-legumes"], "canned_legumes"),
+            (["en:canned-foods"], None),
+        ):
+            with self.subTest(categories=categories):
+                record = normalize_off_product(GTIN, {"code": GTIN, "categories_tags": categories})
+                self.assertEqual(expected, record["fields"]["food_group"]["value"])
+
     def test_blank_vietnamese_text_falls_back_to_nonblank_source_text(self):
         product = {
             "code": GTIN,
