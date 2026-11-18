@@ -56,6 +56,13 @@ or evidence that Tesseract works acceptably on mobile. Keep the photo out of sou
 control; repeat the same task on named low-end Android and iPhone devices and record
 both accuracy and latency before claiming phone readiness.
 
+Exploratory local-only variants of page segmentation and grayscale/threshold
+preprocessing did not improve the decision: the best non-empty output was still
+below threshold at 64%, and one empty result reported 95% confidence. This supports
+keeping both the confidence and minimum-recognized-text checks; confidence alone is
+not proof that the transcript is usable. No experimental photo or OCR output is
+stored in this repository.
+
 ## Observed tasks
 
 1. Install/open LabelVoice from the home screen and enable large text.
