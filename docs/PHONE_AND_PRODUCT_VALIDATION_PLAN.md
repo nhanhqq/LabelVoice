@@ -48,7 +48,9 @@ warm-worker pass took about 5.1 seconds and returned confidence 54%. Both result
 remained below the app's 70% usable-text threshold; the recognized text stayed in
 the review draft and was not automatically read aloud or added to product data.
 
-After the on-demand library-loading change, I repeated the same photo in a fresh headless Edge session on the desktop. OCR completed in about 7.1 seconds with confidence 42%, and the transcript remained a review draft. This confirms the local OCR flow still initializes after the loader change. It is a separate run from the earlier 8.1-second observation; both ran on desktop and neither is phone evidence.\n\nThis is evidence that the current app correctly avoids presenting this difficult
+After the on-demand library-loading change, I repeated the same photo in a fresh headless Edge session on the desktop. OCR completed in about 7.1 seconds with confidence 42%, and the transcript remained a review draft. This confirms the local OCR flow still initializes after the loader change. It is a separate run from the earlier 8.1-second observation; both ran on desktop and neither is phone evidence.
+
+This is evidence that the current app correctly avoids presenting this difficult
 curved, reflective, slightly blurred photo as reliable text. It is also evidence
 that crop-and-retry alone did not make this sample usable. It is a single desktop
 observation, not a phone CPU/memory/battery measurement, a benchmark across cameras,
