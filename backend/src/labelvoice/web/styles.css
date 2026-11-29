@@ -299,8 +299,46 @@ button:disabled { cursor: not-allowed; opacity: .62; transform: none !important;
 .feature-speak:hover { border-color: #17477f; background: #dae8fb; }
 .feature-speak:focus-visible { outline: 3px solid #17477f; outline-offset: 3px; }
 .reading-preferences, .speech-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 0; }
-.reading-preferences label { font-size: 17px; font-weight: 700; }
-.reading-preferences select { width: auto; min-width: 120px; margin: 0; font-size: 17px; }
+.reading-preferences .button, .speech-speed-control select { min-height: 54px; font-size: 16px; }
+.speech-speed-control { position: relative; min-width: 0; max-width: 100%; }
+.speech-speed-control label {
+  position: absolute;
+  inset-block-start: 7px;
+  inset-inline-start: 14px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  pointer-events: none;
+}
+.speech-speed-control select {
+  appearance: none;
+  margin: 0;
+  padding: 22px 40px 6px 13px;
+  border-color: #bed2c5;
+  border-radius: 12px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.speech-speed-control select:hover { border-color: #94b8a2; background: #d8ebdf; }
+.speech-speed-control select:focus-visible { border-color: var(--green); }
+.speech-speed-chevron {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 13px;
+  width: 18px;
+  height: 18px;
+  color: var(--green-dark);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+@media (forced-colors: active) {
+  .speech-speed-control select { appearance: auto; padding-inline-end: 8px; }
+  .speech-speed-chevron { display: none; }
+}
 .speech-status { margin: 0; font-size: 17px; line-height: 1.6; }
 .speech-controls { position: sticky; top: 0; z-index: 20; background: #f4f5ef; border-bottom: 1px solid var(--line); }
 .result-section { scroll-margin-top: 150px; }
@@ -404,7 +442,11 @@ body.reading-mode .lookup-topline { align-items: flex-start; flex-wrap: wrap; }
   .start-actions .button { padding: 12px 8px; }
   body.reading-mode .start-actions .button { font-size: 18px; }
   body.reading-mode .reading-preferences { gap: 8px; }
-  body.reading-mode .reading-preferences .button, body.reading-mode .reading-preferences select { font-size: 17px; }
+  body.reading-mode .reading-preferences .button, body.reading-mode .speech-speed-control select { font-size: 17px; }
+}
+@media (max-width: 360px) {
+  .reading-preferences .button, .speech-speed-control { flex-basis: 100%; }
+  .reading-preferences .button { justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
