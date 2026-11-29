@@ -188,8 +188,11 @@ deploy `LabelVoiceProduction` there directly.
 It uses API Gateway HTTP API, three independent ARM Lambda functions, and one
 encrypted on-demand DynamoDB cache with TTL, deletion protection, and stack
 termination protection. HTTP traffic is throttled at 10 requests/second
-with a burst of 20 to accommodate parallel OCR asset downloads. Site, product and
-speech functions have reserved concurrency 8, 2 and 1 respectively. Product lookups default to 100/day, and uncached Open Food Facts
+with a burst of 20 to accommodate parallel OCR asset downloads. In the default
+`reserved` mode, the site, product and speech functions reserve 8, 2 and 1
+concurrent executions respectively. For a region with a low Lambda concurrency
+quota, deploy with `--parameters LabelVoiceProduction:LambdaConcurrencyMode=shared`.
+Product lookups default to 100/day, and uncached Open Food Facts
 reads are capped at 10/minute and 25/day. These are abuse and usage controls, not a
 hard AWS billing ceiling. No custom domain, login, image hosting, or user data is
 included.
